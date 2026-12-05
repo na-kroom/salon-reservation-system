@@ -15,7 +15,7 @@ import CustomerManagement from "@/components/CustomerManagement";
 import HiddenCustomersManagement from "@/components/HiddenCustomersManagement";
 import { useProducts } from "@/hooks/useProducts";
 import {calculateEndTime,} from "@/utils/time";
-import {calculateTodaySales,calculateMonthlySales,} from "@/utils/sales";
+import { fetchSales, calculateTodaySales, calculateMonthlySales, type SalesRecord } from "@/utils/sales";
 import {getTotalSales,getLastVisit,} from "@/utils/customer";
 import {createReservation as createReservationToSupabase,} from "@/utils/reservationApi";
 import HomeDashboard from "@/components/HomeDashboard";
@@ -158,22 +158,12 @@ export default function Home() {
   const [menu, setMenu] = useState("カット");
   const [price, setPrice] = useState("");
   const [memo, setMemo] = useState("");
-  const todaySales =
-    calculateTodaySales(
-      reservations,
-      date
-    );
   const [selectedReservation, setSelectedReservation] =
     useState<Reservation | null>(null);
   const [isCustomerModalOpen, setIsCustomerModalOpen] =
     useState(false);
   const [isCustomerProfileOpen, setIsCustomerProfileOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
-  const monthlySales =
-    calculateMonthlySales(
-      reservations,
-      date
-    );
 
   const [editingId, setEditingId] =
     useState<number | null>(null);
@@ -221,6 +211,32 @@ export default function Home() {
     | "hidden-customers"
     | "customer-anonymization"
   >("home");
+
+  const [salesRecords, setSalesRecords] = useState<SalesRecord[]>([]);
+
+  useEffect(() => {
+    if (currentPage !== "home") return;
+
+    let isActive = true;
+
+    const loadSales = async () => {
+      try {
+        const records = await fetchSales();
+        if (isActive) {
+          setSalesRecords(records);
+        }
+      } catch (error) {
+        console.error("売上データの取得に失敗しました", error);
+      }
+    };
+
+    loadSales();
+
+    return () => {
+      isActive = false;
+    };
+  }, [currentPage]);
+
   const [quickCustomerName, setQuickCustomerName] = useState("");
   const [customerRegisterReturnPage, setCustomerRegisterReturnPage] =
   useState<"reservation" | "customer-settings">("reservation");
@@ -607,8 +623,8 @@ const saveQuickCustomer = async () => {
               (r) => r.date === formatLocalDate(new Date()) && r.status === "completed"
             ).length
           }
-          todaySales={calculateTodaySales(reservations, new Date())}
-          monthlySales={calculateMonthlySales(reservations, new Date())}
+          todaySales={calculateTodaySales(salesRecords, new Date())}
+          monthlySales={calculateMonthlySales(salesRecords, new Date())}
           customerCount={customers.length}
           todayReservations={reservations.filter(
             (r) => r.date === formatLocalDate(new Date())

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import type { Reservation } from "@/types/Reservation";
 import type { Product, ProductCategory } from "@/types/Product";
-import { completeReservation, updateReservation } from "@/utils/reservationApi";
+import { completeCheckout } from "@/utils/reservationApi";
 import { normalizeCustomerName } from "@/utils/customerFormat";
 
 type CheckoutProps = {
@@ -19,20 +19,12 @@ type CheckoutProduct = {
   quantity: number;
 };
 
-const categories: (ProductCategory | "すべて")[] = [
-  "すべて",
-  "スキンケア",
-  "ヘアケア",
-  "美容雑貨",
-  "その他",
-];
-
-// 予約詳細で保存している「商品A × 2、商品B」の形式を会計用データに変換する。
+// 予約詳細に保存されている「商品名 × 数量」を会計画面用の商品データに変換する。
 function parseReservationProducts(
   value: string | null | undefined,
   products: Product[]
-): CheckoutProduct[] {
-  if (!value?.trim()) return [];
+): { items: CheckoutProduct[]; missingNames: string[] } {
+  if (!value?.trim()) return { items: [], missingNames: [] };
 
   const quantities = new Map<string, number>();
   value
@@ -43,29 +35,39 @@ function parseReservationProducts(
       const match = part.match(/^(.*?)(?:\s*[×xX]\s*(\d+))?$/);
       if (!match) return;
       const name = match[1].trim();
-      const quantity = Math.max(1, Number(match[2] ?? 1));
-      if (name) quantities.set(name, (quantities.get(name) ?? 0) + quantity);
+      const quantity = Number(match[2] ?? 1);
+      if (name && Number.isInteger(quantity) && quantity > 0) {
+        quantities.set(name, (quantities.get(name) ?? 0) + quantity);
+      }
     });
 
-  return Array.from(quantities.entries()).flatMap(([name, quantity]) => {
+  const items: CheckoutProduct[] = [];
+  const missingNames: string[] = [];
+
+  quantities.forEach((quantity, name) => {
     const product = products.find((item) => item.name === name);
-    // 商品マスタに存在しない商品は価格を特定できないため、自動計上しない。
-    if (!product) return [];
-    return [{
+    if (!product) {
+      missingNames.push(name);
+      return;
+    }
+    items.push({
       id: product.id,
       name: product.name,
       price: Number(product.price) || 0,
       quantity,
-    }];
+    });
   });
+
+  return { items, missingNames };
 }
 
-function formatReservationProducts(items: CheckoutProduct[]): string {
-  return items
-    .filter((item) => item.quantity > 0)
-    .map((item) => item.quantity > 1 ? `${item.name} × ${item.quantity}` : item.name)
-    .join("、");
-}
+const categories: (ProductCategory | "すべて")[] = [
+  "すべて",
+  "スキンケア",
+  "ヘアケア",
+  "美容雑貨",
+  "その他",
+];
 
 export default function Checkout({
   reservations,
@@ -75,11 +77,13 @@ export default function Checkout({
   const [selectedReservationId, setSelectedReservationId] = useState<number | null>(null);
   const [editingPrice, setEditingPrice] = useState("");
   const [checkoutCompleted, setCheckoutCompleted] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [checkoutPage, setCheckoutPage] = useState<"input" | "products">("input");
   const [activeCategory, setActiveCategory] =
     useState<ProductCategory | "すべて">("すべて");
   const [checkoutProducts, setCheckoutProducts] = useState<CheckoutProduct[]>([]);
   const [pendingQuantities, setPendingQuantities] = useState<Record<number, number>>({});
+  const [unmatchedReservationProducts, setUnmatchedReservationProducts] = useState<string[]>([]);
 
   const today = new Date().toLocaleDateString("sv-SE");
   const todayReservations = reservations.filter(
@@ -117,17 +121,33 @@ export default function Checkout({
       return;
     }
 
-    // 商品追加画面には現在の会計商品も表示されるため、選択内容で会計商品を更新する。
-    const nextProducts = products
-      .filter((product) => (pendingQuantities[product.id] ?? 0) > 0)
-      .map((product) => ({
-        id: product.id,
-        name: product.name,
-        price: Number(product.price) || 0,
-        quantity: pendingQuantities[product.id],
-      }));
+    const selectedProducts = products.filter(
+      (product) => (pendingQuantities[product.id] ?? 0) > 0
+    );
+    if (selectedProducts.length === 0) return;
 
-    setCheckoutProducts(nextProducts);
+    setCheckoutProducts((previous) => {
+      const next = [...previous];
+      selectedProducts.forEach((product) => {
+        const quantity = pendingQuantities[product.id] ?? 0;
+        const existingIndex = next.findIndex((item) => item.id === product.id);
+        if (existingIndex >= 0) {
+          next[existingIndex] = {
+            ...next[existingIndex],
+            quantity: next[existingIndex].quantity + quantity,
+          };
+        } else {
+          next.push({
+            id: product.id,
+            name: product.name,
+            price: product.price,
+            quantity,
+          });
+        }
+      });
+      return next;
+    });
+
     setPendingQuantities({});
     setCheckoutCompleted(false);
     setCheckoutPage("input");
@@ -139,22 +159,48 @@ export default function Checkout({
       return;
     }
 
+    const servicePrice = Number(editingPrice);
+    if (!Number.isFinite(servicePrice) || servicePrice < 0 || !Number.isInteger(servicePrice)) {
+      alert("施術料金は0以上の整数で入力してください。");
+      return;
+    }
+
+    if (unmatchedReservationProducts.length > 0) {
+      alert(`商品マスタで確認できない商品があります：${unmatchedReservationProducts.join("、")}。商品管理を確認してください。`);
+      return;
+    }
+
+    if (isCheckingOut) return;
+    setIsCheckingOut(true);
+
     try {
-      const updatedReservation = await updateReservation(selectedReservation.id, {
-        ...selectedReservation,
-        price: Number(editingPrice) || 0,
-        product: formatReservationProducts(checkoutProducts),
-      });
-      const completedReservation = await completeReservation(updatedReservation.id);
+      await completeCheckout(
+        selectedReservation.id,
+        servicePrice,
+        checkoutProducts.map((product) => ({
+          productId: product.id,
+          quantity: product.quantity,
+        }))
+      );
+
       setReservations((previous) =>
         previous.map((reservation) =>
-          reservation.id === selectedReservation.id ? completedReservation : reservation
+          reservation.id === selectedReservation.id
+            ? {
+                ...reservation,
+                price: servicePrice,
+                status: "completed",
+                completedAt: new Date().toISOString(),
+              }
+            : reservation
         )
       );
     } catch (error) {
       console.error("会計処理に失敗しました", error);
-      alert("会計処理に失敗しました。");
+      alert("会計処理に失敗しました。予約が会計済みになっていないか、通信状態を確認してください。");
       return;
+    } finally {
+      setIsCheckingOut(false);
     }
 
     alert("会計が完了しました。");
@@ -162,6 +208,7 @@ export default function Checkout({
     setEditingPrice("");
     setCheckoutProducts([]);
     setPendingQuantities({});
+    setUnmatchedReservationProducts([]);
     setSelectedReservationId(null);
     setCheckoutPage("input");
   };
@@ -185,10 +232,7 @@ export default function Checkout({
         <button type="button" onClick={() => setCheckoutPage("input")} className={tabClass(checkoutPage === "input")}>
           会計入力
         </button>
-        <button type="button" onClick={() => {
-          setPendingQuantities(Object.fromEntries(checkoutProducts.map((item) => [item.id, item.quantity])));
-          setCheckoutPage("products");
-        }} className={tabClass(checkoutPage === "products")}>
+        <button type="button" onClick={() => setCheckoutPage("products")} className={tabClass(checkoutPage === "products")}>
           商品を追加
         </button>
       </div>
@@ -206,18 +250,28 @@ export default function Checkout({
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-800 outline-none transition focus:border-slate-500 focus:ring-4 focus:ring-slate-100"
                   value={selectedReservationId ?? ""}
                   onChange={(event) => {
-                    const value = event.target.value;
-                    const id = value ? Number(value) : null;
+                    const rawValue = event.target.value;
+                    const id = rawValue ? Number(rawValue) : null;
                     const reservation = id === null
                       ? undefined
                       : todayReservations.find((item) => item.id === id);
+
+                    // 別の予約へ切り替えたとき、前の予約の商品が残らないよう必ず初期化する。
                     setSelectedReservationId(id);
                     setEditingPrice(reservation ? String(reservation.price) : "");
-                    const initialProducts = parseReservationProducts(reservation?.product, products);
-                    setCheckoutProducts(initialProducts);
-                    setPendingQuantities(
-                      Object.fromEntries(initialProducts.map((item) => [item.id, item.quantity]))
-                    );
+                    setCheckoutProducts([]);
+                    setPendingQuantities({});
+                    setUnmatchedReservationProducts([]);
+
+                    if (reservation) {
+                      const parsed = parseReservationProducts(reservation.product, products);
+                      setCheckoutProducts(parsed.items);
+                      setUnmatchedReservationProducts(parsed.missingNames);
+                      if (parsed.missingNames.length > 0) {
+                        alert(`商品マスタで確認できない商品があります：${parsed.missingNames.join("、")}。商品管理を確認してください。`);
+                      }
+                    }
+
                     setCheckoutCompleted(false);
                   }}
                 >
@@ -256,19 +310,48 @@ export default function Checkout({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setPendingQuantities(
-                      Object.fromEntries(checkoutProducts.map((item) => [item.id, item.quantity]))
-                    );
-                    setCheckoutPage("products");
-                  }}
-                  className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-left transition hover:border-slate-400 hover:bg-slate-50"
+                  onClick={() => setCheckoutPage("products")}
+                  disabled={!selectedReservation}
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-left transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <span className={`text-sm font-medium ${selectedReservation ? "text-slate-700" : "text-slate-400"}`}>
                     {selectedReservation ? "商品を選択" : "予約・顧客を選択してください"}
                   </span>
                   <span className="text-lg text-slate-400">＋</span>
                 </button>
+
+                {checkoutProducts.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    {checkoutProducts.map((product) => (
+                      <div key={product.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-slate-800">{product.name}</p>
+                          <p className="mt-1 text-xs text-slate-500">¥{product.price.toLocaleString()} / 個</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <button
+                            type="button"
+                            aria-label={`${product.name}の数量を減らす`}
+                            onClick={() => setCheckoutProducts((previous) => previous.flatMap((item) => item.id !== product.id ? [item] : item.quantity <= 1 ? [] : [{ ...item, quantity: item.quantity - 1 }]))}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100"
+                          >−</button>
+                          <span className="w-5 text-center text-sm font-semibold text-slate-700">{product.quantity}</span>
+                          <button
+                            type="button"
+                            aria-label={`${product.name}の数量を増やす`}
+                            onClick={() => setCheckoutProducts((previous) => previous.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item))}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100"
+                          >＋</button>
+                          <button
+                            type="button"
+                            onClick={() => setCheckoutProducts((previous) => previous.filter((item) => item.id !== product.id))}
+                            className="rounded-lg px-2 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+                          >削除</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -286,21 +369,17 @@ export default function Checkout({
                   <p className="mt-1 text-xs text-slate-400">「商品を選択」から追加できます。</p>
                 </div>
               ) : (
-                checkoutProducts.map((product) => (
-                  <div key={product.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-800">{product.name}</p>
-                      <p className="mt-1 text-xs text-slate-500">¥{product.price.toLocaleString()} × {product.quantity}</p>
-                      <p className="mt-1 text-sm font-semibold text-slate-700">¥{(product.price * product.quantity).toLocaleString()}</p>
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  {checkoutProducts.map((product, index) => (
+                    <div key={product.id} className={`flex items-start justify-between gap-4 px-4 py-3 ${index > 0 ? "border-t border-slate-100" : ""}`}>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-800">{product.name}</p>
+                        <p className="mt-1 text-xs text-slate-500">¥{product.price.toLocaleString()} × {product.quantity}</p>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold tabular-nums text-slate-800">¥{(product.price * product.quantity).toLocaleString()}</p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button type="button" aria-label={`${product.name}の数量を減らす`} onClick={() => setCheckoutProducts((previous) => previous.flatMap((item) => item.id !== product.id ? [item] : item.quantity <= 1 ? [] : [{ ...item, quantity: item.quantity - 1 }]))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100">−</button>
-                      <span className="w-5 text-center text-sm font-semibold text-slate-700">{product.quantity}</span>
-                      <button type="button" aria-label={`${product.name}の数量を増やす`} onClick={() => setCheckoutProducts((previous) => previous.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100">＋</button>
-                      <button type="button" onClick={() => setCheckoutProducts((previous) => previous.filter((item) => item.id !== product.id))} className="rounded-lg px-2 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50">削除</button>
-                    </div>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </div>
 
@@ -317,8 +396,8 @@ export default function Checkout({
               </div>
             </div>
 
-            <button type="button" onClick={handleCheckout} disabled={!selectedReservation} className="mt-5 w-full rounded-xl bg-slate-800 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
-              会計完了
+            <button type="button" onClick={handleCheckout} disabled={!selectedReservation || isCheckingOut} className="mt-5 w-full rounded-xl bg-slate-800 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
+              {isCheckingOut ? "処理中..." : "会計完了"}
             </button>
           </section>
         </div>

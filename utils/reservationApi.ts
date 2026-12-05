@@ -2,6 +2,40 @@ import { supabase } from "./supabase";
 import type { Reservation } from "@/types/Reservation";
 import { getCurrentShopId } from "./shop";
 
+
+export type CheckoutItemInput = {
+  productId: number;
+  quantity: number;
+};
+
+/**
+ * 会計情報・購入商品明細・予約の完了状態をDBトランザクションで一括保存する。
+ */
+export async function completeCheckout(
+  reservationId: number,
+  servicePrice: number,
+  items: CheckoutItemInput[]
+): Promise<number> {
+  const { data, error } = await supabase.rpc("complete_checkout", {
+    p_reservation_id: reservationId,
+    p_service_price: servicePrice,
+    p_items: items.map((item) => ({
+      product_id: item.productId,
+      quantity: item.quantity,
+    })),
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  if (typeof data !== "number") {
+    throw new Error("会計IDを取得できませんでした。");
+  }
+
+  return data;
+}
+
 export async function fetchReservations(): Promise<Reservation[]> {
   const shopId = await getCurrentShopId();
 

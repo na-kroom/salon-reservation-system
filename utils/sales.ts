@@ -1,41 +1,59 @@
-import type { Reservation } from "@/types/Reservation";
+import { supabase } from "@/utils/supabase";
+import { getCurrentShopId } from "@/utils/shop";
+import { formatLocalDate } from "@/utils/date";
 
-export const calculateTodaySales = (
-  reservations: Reservation[],
-  date: Date
-) => {
-  return reservations
-    .filter(
-      (r) =>
-        r.date ===
-        date.toISOString().split("T")[0]
-    )
-    .reduce(
-      (sum, r) => sum + (r.price || 0),
-      0
-    );
+export type SalesRecord = {
+  total: number;
+  created_at: string;
 };
 
-export const calculateMonthlySales = (
-  reservations: Reservation[],
+/** 現在の店舗の会計済み売上を取得する。 */
+export async function fetchSales(): Promise<SalesRecord[]> {
+  const shopId = await getCurrentShopId();
+
+  const { data, error } = await supabase
+    .from("sales")
+    .select("total, created_at")
+    .eq("shop_id", shopId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((sale) => ({
+    total: Number(sale.total) || 0,
+    created_at: sale.created_at,
+  }));
+}
+
+/** 会計日時が今日の売上合計（税込）を返す。 */
+export const calculateTodaySales = (
+  sales: SalesRecord[],
   date: Date
-) => {
-  const currentMonth = date.getMonth();
-  const currentYear = date.getFullYear();
+): number => {
+  const today = formatLocalDate(date);
 
-  return reservations
-    .filter((r) => {
-      const reservationDate = new Date(r.date);
+  return sales
+    .filter((sale) => formatLocalDate(new Date(sale.created_at)) === today)
+    .reduce((sum, sale) => sum + sale.total, 0);
+};
 
+/** 会計日時が指定月の売上合計（税込）を返す。 */
+export const calculateMonthlySales = (
+  sales: SalesRecord[],
+  date: Date
+): number => {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+
+  return sales
+    .filter((sale) => {
+      const createdAt = new Date(sale.created_at);
       return (
-        reservationDate.getMonth() ===
-          currentMonth &&
-        reservationDate.getFullYear() ===
-          currentYear
+        createdAt.getFullYear() === year &&
+        createdAt.getMonth() === month
       );
     })
-    .reduce(
-      (sum, r) => sum + r.price,
-      0
-    );
+    .reduce((sum, sale) => sum + sale.total, 0);
 };
