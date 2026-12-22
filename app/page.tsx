@@ -28,6 +28,7 @@ import {normalizeCustomerName,normalizePhoneNumber,} from "@/utils/customerForma
 import { createCustomer } from "@/utils/customerApi";
 import CustomerAnonymizationManagement from "@/components/CustomerAnonymizationManagement";
 import { getVisitCount, getTotalSales, getLastVisit } from "@/utils/customer";
+import SalesChart from "@/components/SalesChart";
 
 export default function Home() {
   useEffect(() => {
@@ -602,6 +603,7 @@ const saveQuickCustomer = async () => {
       )}
 
       {currentPage === "home" && (
+      <>
         <HomeDashboard
           todayReservationCount={
             reservations.filter((r) => r.date === formatLocalDate(new Date())).length
@@ -623,6 +625,8 @@ const saveQuickCustomer = async () => {
             setCurrentPage("reservation");
           }}
         />
+        <SalesChart sales={salesRecords} />
+        </>
       )}
 
     {currentPage === "reservation" && (
