@@ -26,7 +26,7 @@ type Props = {
   setMemo: React.Dispatch<React.SetStateAction<string>>;
   price: string;
   setPrice: React.Dispatch<React.SetStateAction<string>>;
-  onSubmit: () => void;
+  onSubmit: () => Promise<void>;
   products: Product[];
   selectedProductId: string;
   setSelectedProductId: React.Dispatch<React.SetStateAction<string>>;
@@ -119,7 +119,19 @@ export default function ReservationModal({
       .slice(0, 30);
   }, [customers, customerSearch]);
 
+  const [isSaving, setIsSaving] = useState(false);
+
   if (!isOpen) return null;
+
+  // 保存が終わるまでボタンを押せなくして、二度押しを防ぐ
+  const handleSubmit = async () => {
+    setIsSaving(true);
+    try {
+      await onSubmit();
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const handleCustomerSearch = (value: string) => {
     setCustomerSearch(value);
@@ -330,11 +342,11 @@ export default function ReservationModal({
           </button>
           <button
             type="button"
-            onClick={onSubmit}
-            disabled={!customerId}
+            onClick={handleSubmit}
+            disabled={!customerId || isSaving}
             className="rounded-lg bg-slate-800 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isEditing ? "予約を更新" : "予約を登録"}
+            {isSaving ? "保存中..." : isEditing ? "予約を更新" : "予約を登録"}
           </button>
         </div>
       </div>
