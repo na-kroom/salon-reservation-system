@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { getCurrentShopId } from "./shop";
 import type { Customer } from "@/types/Customer";
+import { fetchAll } from "./fetchAll";
 
 type CustomerInput = {
   name: string;
@@ -39,13 +40,14 @@ const mapCustomer = (data: CustomerRow): Customer => ({
 export async function fetchCustomers(): Promise<Customer[]> {
   const shopId = await getCurrentShopId();
 
-  const { data, error } = await supabase
-    .from("customers")
-    .select("*")
-    .eq("shop_id", shopId)
-    .order("id");
-
-  if (error) throw error;
+  const data = await fetchAll((from, to) =>
+    supabase
+      .from("customers")
+      .select("*")
+      .eq("shop_id", shopId)
+      .order("id")
+      .range(from, to)
+  );
 
   return (data ?? []).map(mapCustomer);
 }

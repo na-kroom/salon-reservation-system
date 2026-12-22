@@ -1,6 +1,7 @@
 import { supabase } from "@/utils/supabase";
 import { getCurrentShopId } from "@/utils/shop";
 import { formatLocalDate } from "@/utils/date";
+import { fetchAll } from "./fetchAll";
 
 export type SalesRecord = {
   total: number;
@@ -11,15 +12,14 @@ export type SalesRecord = {
 export async function fetchSales(): Promise<SalesRecord[]> {
   const shopId = await getCurrentShopId();
 
-  const { data, error } = await supabase
-    .from("sales")
-    .select("total, created_at")
-    .eq("shop_id", shopId)
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw error;
-  }
+    const data = await fetchAll((from, to) =>
+    supabase
+      .from("sales")
+      .select("total, created_at")
+      .eq("shop_id", shopId)
+      .order("id")
+      .range(from, to)
+  );
 
   return (data ?? []).map((sale) => ({
     total: Number(sale.total) || 0,

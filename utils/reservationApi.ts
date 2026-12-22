@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 import type { Reservation } from "@/types/Reservation";
 import { getCurrentShopId } from "./shop";
-
+import { fetchAll } from "./fetchAll";
 
 export type CheckoutItemInput = {
   productId: number;
@@ -39,14 +39,14 @@ export async function completeCheckout(
 export async function fetchReservations(): Promise<Reservation[]> {
   const shopId = await getCurrentShopId();
 
-  const { data, error } = await supabase
-    .from("reservations")
-    .select("*")
-    .eq("shop_id", shopId)
-    .order("id");
-  if (error) {
-    throw error;
-  }
+    const data = await fetchAll((from, to) =>
+    supabase
+      .from("reservations")
+      .select("*")
+      .eq("shop_id", shopId)
+      .order("id")
+      .range(from, to)
+  );
 
   return data.map((reservation) => ({
     id: reservation.id,
