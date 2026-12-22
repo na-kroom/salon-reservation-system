@@ -505,11 +505,7 @@ const saveQuickCustomer = async () => {
               >
                 店舗情報
               </button>
-              {["営業時間", "定休日", "ダークモード", "予約設定", "表示設定"].map((label) => (
-                <div key={label} className="w-full rounded-lg px-3 py-3 text-sm text-slate-400">
-                  {label}
-                </div>
-              ))}
+
               <div className="my-2 border-t border-slate-100" />
               <button
                 type="button"

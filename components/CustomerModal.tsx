@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Reservation } from "@/types/Reservation";
 import type { Product, ProductCategory } from "@/types/Product";
 import { deleteReservation, updateReservation } from "@/utils/reservationApi";
@@ -76,7 +76,7 @@ export default function CustomerModal({
   onOpenCustomerProfile,
   setIsModalOpen
   }: Props) {
-  const [inlineProduct, setInlineProduct] = useState("");
+  const [prevReservation, setPrevReservation] = useState<Reservation | null>(null);
   const [inlinePrice, setInlinePrice] = useState("");
   const [showProductPicker, setShowProductPicker] = useState(false);
   const [activeProductCategory, setActiveProductCategory] =
@@ -109,14 +109,14 @@ export default function CustomerModal({
       .map(([name, quantity]) => quantity > 1 ? `${name} × ${quantity}` : name)
       .join("、");
 
-  useEffect(() => {
+  // 表示する予約が変わったら、入力欄をその予約の内容にそろえる
+  if (selectedReservation !== prevReservation) {
+    setPrevReservation(selectedReservation);
     if (selectedReservation) {
-      const parsed = parseProductSelection(selectedReservation.product ?? "");
-      setDraftProducts(parsed);
-      setInlineProduct(formatProductSelection(parsed));
+      setDraftProducts(parseProductSelection(selectedReservation.product ?? ""));
       setInlinePrice(String(selectedReservation.price ?? 0));
     }
-  }, [selectedReservation]);
+  }
 
   const selectedProducts = Object.entries(draftProducts)
     .map(([name, quantity]) => ({ product: products.find((item) => item.name === name), quantity }))
@@ -154,7 +154,6 @@ export default function CustomerModal({
       setReservations((prev) => prev.map((item) => item.id === updated.id ? updated : item));
       setSelectedReservation(updated);
       setProduct(nextProductText);
-      setInlineProduct(nextProductText);
       setShowProductPicker(false);
       alert("商品を保存しました。");
     } catch (error) {

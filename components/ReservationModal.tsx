@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import type { Product } from "@/types/Product";
 import type { Customer } from "@/types/Customer";
 
@@ -85,15 +85,22 @@ export default function ReservationModal({
   const [customerSearch, setCustomerSearch] = useState(customer);
   const [isCustomerListOpen, setIsCustomerListOpen] = useState(false);
 
-  useEffect(() => {
+  // 選択中の顧客が変わったら、検索欄をそろえる
+  const [prevSync, setPrevSync] = useState({ isOpen, customerId, customer, customers });
+  if (
+    prevSync.isOpen !== isOpen ||
+    prevSync.customerId !== customerId ||
+    prevSync.customer !== customer ||
+    prevSync.customers !== customers
+  ) {
+    setPrevSync({ isOpen, customerId, customer, customers });
     if (!isOpen) {
       setIsCustomerListOpen(false);
-      return;
+    } else {
+      const selectedCustomer = customers.find((item) => item.id === customerId);
+      setCustomerSearch(selectedCustomer?.name ?? customer);
     }
-
-    const selectedCustomer = customers.find((item) => item.id === customerId);
-    setCustomerSearch(selectedCustomer?.name ?? customer);
-  }, [isOpen, customerId, customer, customers]);
+  }
 
   const filteredCustomers = useMemo(() => {
     const keyword = normalizeSearchText(customerSearch);
@@ -116,6 +123,8 @@ export default function ReservationModal({
 
   const handleCustomerSearch = (value: string) => {
     setCustomerSearch(value);
+    // 入力中の文字が上書きされないように、選択解除後の値を記録しておく
+    setPrevSync({ isOpen, customerId: null, customer: "", customers });
     setCustomerId(null);
     setCustomer("");
     setIsCustomerListOpen(true);

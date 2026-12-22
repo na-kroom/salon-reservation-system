@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Customer } from "@/types/Customer";
 import type { Reservation } from "@/types/Reservation";
 import {
@@ -161,16 +161,16 @@ export default function CustomerManagement({
   const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / PAGE_SIZE));
   const paginatedCustomers = filteredCustomers.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-  // 一覧表示の条件を先に判定し、JSX内でactiveTabの型が不必要に絞り込まれないようにする。
+  // 一覧表示の条件を先に判定する
   const isCustomerListTab =
     activeTab === "formal" || activeTab === "provisional";
   const shouldShowCustomerList =
     activeTab === "provisional" ||
     (activeTab === "formal" && showCustomerList);
 
-  useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(totalPages);
-  }, [currentPage, totalPages]);
+  // 件数が減ってページ数を超えた場合は、最後のページへ戻す
+  if (currentPage > totalPages) setCurrentPage(totalPages);
+
 
   const handleAddCustomer = async () => {
     const normalizedName = normalizeCustomerName(customerName);

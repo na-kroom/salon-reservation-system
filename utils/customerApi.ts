@@ -12,8 +12,18 @@ type CustomerInput = {
   archivedAt?: string | null;
 };
 
-// Supabaseのデータをアプリ側の形式に変換
-const mapCustomer = (data: any): Customer => ({
+type CustomerRow = {
+  id: number;
+  name: string | null;
+  kana: string | null;
+  phone: string | null;
+  memo: string | null;
+  is_provisional: boolean | null;
+  is_archived: boolean | null;
+  archived_at: string | null;
+};
+
+const mapCustomer = (data: CustomerRow): Customer => ({
   id: data.id,
   name: data.name ?? "",
   kana: data.kana ?? "",
@@ -73,7 +83,7 @@ export async function updateCustomer(
 ): Promise<Customer> {
   const shopId = await getCurrentShopId();
 
-  const updateData: Record<string, any> = {
+  const updateData: Record<string, string | boolean | null> = {
     name: input.name,
     kana: input.kana,
     phone: input.phone,
