@@ -16,7 +16,6 @@ import HiddenCustomersManagement from "@/components/HiddenCustomersManagement";
 import { useProducts } from "@/hooks/useProducts";
 import {calculateEndTime,} from "@/utils/time";
 import { fetchSales, calculateTodaySales, calculateMonthlySales, type SalesRecord } from "@/utils/sales";
-import {getTotalSales,getLastVisit,} from "@/utils/customer";
 import {createReservation as createReservationToSupabase,} from "@/utils/reservationApi";
 import HomeDashboard from "@/components/HomeDashboard";
 import Checkout from "@/components/Checkout";
@@ -28,6 +27,8 @@ import { getCurrentShop, getCurrentShopId } from "@/utils/shop";
 import {normalizeCustomerName,normalizePhoneNumber,} from "@/utils/customerFormat";
 import { createCustomer } from "@/utils/customerApi";
 import CustomerAnonymizationManagement from "@/components/CustomerAnonymizationManagement";
+import { getVisitCount, getTotalSales, getLastVisit } from "@/utils/customer";
+
 export default function Home() {
   useEffect(() => {
   const checkUser = async () => {
@@ -170,21 +171,12 @@ export default function Home() {
   const [product, setProduct] =
     useState("");
   const visitCount = selectedReservation
-    ? reservations.filter(
-        (r) =>
-          r.customer === selectedReservation.customer &&
-          r.status === "completed"
-      ).length
+    ? getVisitCount(reservations, selectedReservation.customerId)
     : 0;
 
-
-    const totalSales = selectedReservation
-  ? getTotalSales(
-      reservations,
-      selectedReservation.customer
-    )
-  : 0;
-
+  const totalSales = selectedReservation
+    ? getTotalSales(reservations, selectedReservation.customerId)
+    : 0;
   const lastVisit = selectedReservation
     ? getLastVisit(
         reservations,

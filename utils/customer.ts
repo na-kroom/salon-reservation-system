@@ -1,27 +1,27 @@
 import type { Reservation } from "@/types/Reservation";
 
+// 同姓同名を区別するため、顧客IDで照合する
+const getCompletedReservations = (
+  reservations: Reservation[],
+  customerId: number
+) =>
+  reservations.filter(
+    (r) => r.customerId === customerId && r.status === "completed"
+  );
+
 export const getVisitCount = (
   reservations: Reservation[],
-  customer: string
-) => {
-  return reservations.filter(
-    (r) => r.customer === customer
-  ).length;
-};
+  customerId: number
+) => getCompletedReservations(reservations, customerId).length;
 
 export const getTotalSales = (
   reservations: Reservation[],
-  customer: string
-) => {
-  return reservations
-    .filter(
-      (r) => r.customer === customer
-    )
-    .reduce(
-      (sum, r) => sum + r.price,
-      0
-    );
-};
+  customerId: number
+) =>
+  getCompletedReservations(reservations, customerId).reduce(
+    (sum, r) => sum + r.price,
+    0
+  );
 
 export const getLastVisit = (
   reservations: Reservation[],
