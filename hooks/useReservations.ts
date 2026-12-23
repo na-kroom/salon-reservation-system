@@ -11,11 +11,6 @@ export function useReservations() {
       try {
         const data = await fetchReservations();
 
-        console.log(
-          "Supabaseから取得した予約:",
-          data
-        );
-
         if (data) {
           setReservations(data);
         }
