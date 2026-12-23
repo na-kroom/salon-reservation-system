@@ -157,7 +157,6 @@ export default function Home() {
   const [customer, setCustomer] = useState("");
   const [startTime, setStartTime] = useState("10:00");
   const [lane, setLane] = useState("A");
-  const [menu, setMenu] = useState("カット");
   const [price, setPrice] = useState("");
   const [memo, setMemo] = useState("");
   const [selectedReservation, setSelectedReservation] =
@@ -277,14 +276,15 @@ export default function Home() {
     alert("この時間・レーンには既に予約があります。");
     return;
   }
-    const reservationData: Omit<Reservation, "id" | "items" | "productTotal"> = {
+    const reservationData: Omit<Reservation, "id" | "items" | "productTotal" | "voidedSales"> = {
     customerId: customerId ?? 0,
     customer,
     lane,
     date: selectedDate,
     startTime,
     endTime,
-    menu,
+    // 施術内容はメモに入力する。過去の予約に入っているメニューは残す
+    menu: editingReservation?.menu ?? "",
     price: Number(price) || 0,
     memo,
     status: editingReservation?.status ?? "reserved",
@@ -356,7 +356,6 @@ const resetReservationForm = () => {
   setEditingId(null);
   setCustomerId(null);
   setCustomer("");
-  setMenu("カット");
   setPrice("");
   setMemo("");
   setDuration(60);
@@ -769,15 +768,11 @@ const saveQuickCustomer = async () => {
   times={times}
   lane={lane}
   setLane={setLane}
-  menu={menu}
-  setMenu={setMenu}
   duration={duration}
   setDuration={setDuration}
   endTime={endTime}
   memo={memo}
   setMemo={setMemo}
-  price={price}
-  setPrice={setPrice}
   onSubmit={handleReservationSubmit}
   date={date}
   setDate={setDate}
@@ -797,7 +792,6 @@ const saveQuickCustomer = async () => {
   setEditingId={setEditingId}
   setCustomerId={setCustomerId}
   setCustomer={setCustomer}
-  setMenu={setMenu}
   setPrice={setPrice}
   setMemo={setMemo}
   setIsModalOpen={setIsModalOpen}

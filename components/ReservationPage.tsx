@@ -1,5 +1,6 @@
 "use client";
 
+import { getTreatmentLabel } from "@/utils/customer";
 import React, { useEffect, useRef, useState } from "react";
 import type { Reservation } from "@/types/Reservation";
 import type { Customer } from "@/types/Customer";
@@ -297,7 +298,7 @@ export default function ReservationPage({
                       </div>
                       {getRowSpan(r.startTime, r.endTime) > 1 && (
                       <div className="mt-1 truncate text-sm text-slate-700">
-                        {r.menu}
+                        {getTreatmentLabel(r)}
                       </div>
                       )}
         
@@ -389,7 +390,7 @@ export default function ReservationPage({
 
                       {getRowSpan(r.startTime, r.endTime) > 1 && (
                       <div className="mt-1 truncate text-sm text-slate-700">
-                        {r.menu}
+                        {getTreatmentLabel(r)}
                       </div>
                       )}
                     </>

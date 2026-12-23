@@ -1,5 +1,6 @@
 "use client";
 
+import { getTreatmentLabel } from "@/utils/customer";
 import { useState } from "react";
 import type { Reservation } from "@/types/Reservation";
 import { normalizeCustomerName } from "@/utils/customerFormat";
@@ -91,7 +92,7 @@ export default function HomeDashboard({
                     <span className="w-14 shrink-0 text-sm font-semibold text-slate-800">{reservation.startTime}</span>
                     <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${reservation.status === "completed" ? "bg-gray-400" : reservation.status === "cancelled" ? "bg-red-500" : "bg-blue-500"}`} />
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">{normalizeCustomerName(reservation.customer)}</span>
-                    <span className="text-xs text-slate-500">{reservation.menu}</span>
+                    <span className="max-w-40 truncate text-xs text-slate-500">{getTreatmentLabel(reservation)}</span>
                     <span className="text-lg text-slate-300 transition group-hover:text-blue-500">›</span>
                   </button>
                   {selectedReservation?.id === reservation.id && (
@@ -99,7 +100,7 @@ export default function HomeDashboard({
                       <h4 className="mb-3 text-sm font-semibold text-slate-900">予約詳細</h4>
                       <div className="grid grid-cols-2 gap-3 text-sm">
                         <p><span className="text-slate-500">お客様：</span>{normalizeCustomerName(reservation.customer)}</p>
-                        <p><span className="text-slate-500">メニュー：</span>{reservation.menu}</p>
+                        <p><span className="text-slate-500">メニュー：</span>{getTreatmentLabel(reservation)}</p>
                         <p><span className="text-slate-500">時間：</span>{reservation.startTime} - {reservation.endTime}</p>
                         <p><span className="text-slate-500">レーン：</span>{reservation.lane}</p>
                         <p><span className="text-slate-500">状態：</span>{reservation.status === "completed" ? "会計済み" : reservation.status === "cancelled" ? "キャンセル" : "予約中"}</p>

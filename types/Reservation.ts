@@ -5,6 +5,14 @@ export type ReservationItem = {
   quantity: number;
 };
 
+// 取り消した会計の記録
+export type VoidedSale = {
+  id: number;
+  total: number;
+  voidedAt: string;
+  reason: string;
+};
+
 export type Reservation = {
   id: number;
   customer: string;
@@ -19,6 +27,7 @@ export type Reservation = {
   items: ReservationItem[];
   // 会計した商品の合計（税抜）。会計前は null
   productTotal: number | null;
+  voidedSales: VoidedSale[];
   completedAt?: string | null;
 
   status: "reserved" | "completed" | "cancelled";

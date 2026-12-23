@@ -16,15 +16,11 @@ type Props = {
   times: string[];
   lane: string;
   setLane: React.Dispatch<React.SetStateAction<string>>;
-  menu: string;
-  setMenu: React.Dispatch<React.SetStateAction<string>>;
   duration: number;
   setDuration: React.Dispatch<React.SetStateAction<number>>;
   endTime: string;
   memo: string;
   setMemo: React.Dispatch<React.SetStateAction<string>>;
-  price: string;
-  setPrice: React.Dispatch<React.SetStateAction<string>>;
   onSubmit: () => Promise<void>;
   customers: Customer[];
   onClose: () => void;
@@ -56,15 +52,11 @@ export default function ReservationModal({
   times,
   lane,
   setLane,
-  menu,
-  setMenu,
   duration,
   setDuration,
   endTime,
   memo,
   setMemo,
-  price,
-  setPrice,
   onSubmit,
   customers,
   onClose,
@@ -112,8 +104,24 @@ export default function ReservationModal({
 
   if (!isOpen) return null;
 
+  const dateValue = [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+
   // 保存が終わるまでボタンを押せなくして、二度押しを防ぐ
   const handleSubmit = async () => {
+    // 後から記録する場合もあるため、過ぎた時間でも確認のうえで登録できるようにする
+    const isPast = new Date(`${dateValue}T${startTime}:00`) < new Date();
+    if (
+      !isEditing &&
+      isPast &&
+      !confirm(`${dateValue} ${startTime} はすでに過ぎています。\nこのまま登録しますか？`)
+    ) {
+      return;
+    }
+
     setIsSaving(true);
     try {
       await onSubmit();
@@ -137,12 +145,6 @@ export default function ReservationModal({
     setCustomerSearch(selected.name);
     setIsCustomerListOpen(false);
   };
-
-  const dateValue = [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4 py-6">
@@ -289,7 +291,6 @@ export default function ReservationModal({
                   type="button"
                   onClick={() => {
                     setMemo((current) => current.trim() ? `${current.trim()}・${word}` : word);
-                    setMenu(word);
                   }}
                   className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                 >

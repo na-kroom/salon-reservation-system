@@ -1,5 +1,6 @@
 "use client";
 
+import { getTreatmentLabel } from "@/utils/customer";
 import type { Customer } from "@/types/Customer";
 import { useState } from "react";
 import type { Reservation } from "@/types/Reservation";
@@ -147,7 +148,7 @@ export default function CustomerProfileModal({
                         >
                           <span className="min-w-0">
                             <span className="block text-sm font-semibold text-slate-900">{reservation.date}　{reservation.startTime} - {reservation.endTime}</span>
-                            <span className="mt-1 block truncate text-sm text-slate-600">{reservation.menu || reservation.memo || "メニュー未登録"}</span>
+                            <span className="mt-1 block truncate text-sm text-slate-600">{getTreatmentLabel(reservation)}</span>
                           </span>
                           <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${reservation.status === "completed" ? "bg-slate-200 text-slate-600" : reservation.status === "cancelled" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}`}>
                             {reservation.status === "completed" ? "会計済み" : reservation.status === "cancelled" ? "キャンセル" : "予約中"}

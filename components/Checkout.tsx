@@ -69,10 +69,15 @@ export default function Checkout({
   const [unmatchedReservationProducts, setUnmatchedReservationProducts] = useState<string[]>([]);
 
   const today = new Date().toLocaleDateString("sv-SE");
-  const todayReservations = reservations.filter(
-    (reservation) => reservation.date === today && reservation.status === "reserved"
-  );
-  const selectedReservation = todayReservations.find(
+  const unpaidReservations = reservations
+    .filter((reservation) => reservation.date <= today && reservation.status === "reserved")
+    .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
+  const todayReservations = unpaidReservations.filter((reservation) => reservation.date === today);
+  // 会計を忘れたまま日付が変わった予約も会計できるようにする。新しい順に表示
+  const overdueReservations = unpaidReservations
+    .filter((reservation) => reservation.date < today)
+    .reverse();
+  const selectedReservation = unpaidReservations.find(
     (reservation) => reservation.id === selectedReservationId
   );
 
@@ -243,7 +248,7 @@ export default function Checkout({
                     const id = rawValue ? Number(rawValue) : null;
                     const reservation = id === null
                       ? undefined
-                      : todayReservations.find((item) => item.id === id);
+                      : unpaidReservations.find((item) => item.id === id);
 
                     // 別の予約へ切り替えたとき、前の予約の商品が残らないよう必ず初期化する。
                     setSelectedReservationId(id);
@@ -265,16 +270,34 @@ export default function Checkout({
                   }}
                 >
                   <option value="">
-                    {todayReservations.length === 0
-                      ? "本日の会計可能な予約はありません"
+                    {unpaidReservations.length === 0
+                      ? "会計できる予約はありません"
                       : "予約・顧客を選択してください"}
                   </option>
-                  {todayReservations.map((reservation) => (
-                    <option key={reservation.id} value={reservation.id}>
-                      {reservation.startTime}　{normalizeCustomerName(reservation.customer)}（{reservation.lane}レーン）
-                    </option>
-                  ))}
+                  {todayReservations.length > 0 && (
+                    <optgroup label="本日の予約">
+                      {todayReservations.map((reservation) => (
+                        <option key={reservation.id} value={reservation.id}>
+                          {reservation.startTime}　{normalizeCustomerName(reservation.customer)}（{reservation.lane}レーン）
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {overdueReservations.length > 0 && (
+                    <optgroup label="過去の未会計">
+                      {overdueReservations.map((reservation) => (
+                        <option key={reservation.id} value={reservation.id}>
+                          {reservation.date}　{reservation.startTime}　{normalizeCustomerName(reservation.customer)}（{reservation.lane}レーン）
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
+                {selectedReservation && selectedReservation.date < today && (
+                  <p className="mt-2 text-xs text-amber-700">
+                    過去の予約です。売上は予約日（{selectedReservation.date}）の分として集計されます。
+                  </p>
+                )}
               </div>
 
               <div>

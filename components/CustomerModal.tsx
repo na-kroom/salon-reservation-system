@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Reservation } from "@/types/Reservation";
 import type { Product, ProductCategory } from "@/types/Product";
-import { deleteReservation, saveReservationItems, updateReservation } from "@/utils/reservationApi";
+import { deleteReservation, saveReservationItems, updateReservation, voidCheckout } from "@/utils/reservationApi";
 
 type Props = {
   isOpen: boolean;
@@ -32,10 +32,6 @@ type Props = {
     React.SetStateAction<string>
     >;
 
-    setMenu: React.Dispatch<
-    React.SetStateAction<string>
-    >;
-
     setPrice: React.Dispatch<
     React.SetStateAction<string>
     >;
@@ -52,6 +48,8 @@ type Props = {
     >;
 };
 
+const VOID_REASONS = ["施術金額の間違い", "商品の間違い", "予約の選び間違い", "返金", "その他"];
+
 export default function CustomerModal({
   isOpen,
   onClose,
@@ -60,7 +58,6 @@ export default function CustomerModal({
   setEditingId,
   setCustomerId,
   setCustomer,
-  setMenu,
   setPrice,
   setMemo,
   setReservations,
@@ -74,6 +71,8 @@ export default function CustomerModal({
   }: Props) {
   const [prevReservation, setPrevReservation] = useState<Reservation | null>(null);
   const [inlinePrice, setInlinePrice] = useState("");
+  const [voidReason, setVoidReason] = useState("");
+  const [isVoiding, setIsVoiding] = useState(false);
   const [showProductPicker, setShowProductPicker] = useState(false);
   const [activeProductCategory, setActiveProductCategory] =
     useState<ProductCategory | "すべて">("すべて");
@@ -91,6 +90,7 @@ export default function CustomerModal({
   // 表示する予約が変わったら、入力欄をその予約の内容にそろえる
   if (selectedReservation !== prevReservation) {
     setPrevReservation(selectedReservation);
+    setVoidReason("");
     if (selectedReservation) {
       setDraftProducts(
         new Map(
@@ -168,6 +168,24 @@ export default function CustomerModal({
     } catch (error) {
       console.error("施術金額の保存に失敗しました", error);
       alert("施術金額の保存に失敗しました。");
+    }
+  };
+
+  const handleVoidCheckout = async () => {
+    if (!selectedReservation || !voidReason || isVoiding) return;
+    if (!confirm("この会計を取り消して、予約を会計前に戻しますか？\n取り消した記録は残ります。")) return;
+
+    setIsVoiding(true);
+    try {
+      const updated = await voidCheckout(selectedReservation.id, voidReason);
+      setReservations((prev) => prev.map((item) => item.id === updated.id ? updated : item));
+      setSelectedReservation(updated);
+      alert("会計を取り消しました。会計画面からやり直せます。");
+    } catch (error) {
+      console.error("会計の取り消しに失敗しました", error);
+      alert("会計の取り消しに失敗しました。画面を再読み込みして、予約の状態を確認してください。");
+    } finally {
+      setIsVoiding(false);
     }
   };
 
@@ -278,6 +296,10 @@ export default function CustomerModal({
                 type="button"
                 disabled={isCompleted}
                 onClick={async () => {
+                  if (selectedReservation.voidedSales.length > 0) {
+                    alert("会計を取り消した記録があるため削除できません。不要な場合は「キャンセル」にしてください。");
+                    return;
+                  }
                   if (!confirm("この予約を削除しますか？")) return;
                   try {
                     await deleteReservation(selectedReservation.id);
@@ -342,7 +364,6 @@ export default function CustomerModal({
               setEditingId(selectedReservation.id);
               setCustomerId(selectedReservation.customerId);
               setCustomer(selectedReservation.customer);
-              setMenu(selectedReservation.menu);
               setPrice(String(selectedReservation.price));
               setMemo(selectedReservation.memo);
               const [year, month, day] = selectedReservation.date.split("-").map(Number);
@@ -422,6 +443,47 @@ export default function CustomerModal({
             </button>
           </div>
         </div>
+
+        {isCompleted && selectedReservation.productTotal !== null && (
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="text-sm font-semibold text-slate-900">会計の取り消し</h3>
+            <p className="mt-1 text-xs text-slate-500">
+              会計を間違えたときに使います。予約が会計前に戻り、内容を直して会計し直せます。
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <select
+                aria-label="取り消しの理由"
+                value={voidReason}
+                onChange={(event) => setVoidReason(event.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+              >
+                <option value="">理由を選択してください</option>
+                {VOID_REASONS.map((reason) => <option key={reason} value={reason}>{reason}</option>)}
+              </select>
+              <button
+                type="button"
+                disabled={!voidReason || isVoiding}
+                onClick={handleVoidCheckout}
+                className="shrink-0 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {isVoiding ? "処理中..." : "会計を取り消す"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {selectedReservation.voidedSales.length > 0 && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <h3 className="mb-2 text-sm font-semibold text-slate-900">取り消した会計の記録</h3>
+            <ul className="space-y-1 text-sm text-slate-600">
+              {selectedReservation.voidedSales.map((sale) => (
+                <li key={sale.id}>
+                  {new Date(sale.voidedAt).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" })}　¥{sale.total.toLocaleString()}　{sale.reason}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {showProductPicker && (
           <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-4 py-6">

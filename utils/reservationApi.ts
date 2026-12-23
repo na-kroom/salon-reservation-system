@@ -3,8 +3,8 @@ import type { Reservation } from "@/types/Reservation";
 import { getCurrentShopId } from "./shop";
 import { fetchAll } from "./fetchAll";
 
-// 商品と会計の金額は別の操作で保存するため、予約の登録・編集では受け取らない
-type ReservationInput = Omit<Reservation, "id" | "items" | "productTotal">;
+// 商品と会計の記録は別の操作で保存するため、予約の登録・編集では受け取らない
+type ReservationInput = Omit<Reservation, "id" | "items" | "productTotal" | "voidedSales">;
 
 type ReservationRow = {
   id: number;
@@ -24,14 +24,20 @@ type ReservationRow = {
     product_name: string;
     quantity: number;
   }[];
-  sales: { product_total: number } | { product_total: number }[] | null;
+  sales: {
+    id: number;
+    total: number;
+    product_total: number;
+    voided_at: string | null;
+    void_reason: string | null;
+  }[];
 };
 
 const RESERVATION_COLUMNS =
-  "*, reservation_items(product_id, product_name, quantity), sales(product_total)";
+  "*, reservation_items(product_id, product_name, quantity), sales(id, total, product_total, voided_at, void_reason)";
 
 const mapReservation = (row: ReservationRow): Reservation => {
-  const sale = Array.isArray(row.sales) ? row.sales[0] : row.sales;
+  const activeSale = row.sales.find((sale) => sale.voided_at === null);
 
   return {
     id: row.id,
@@ -49,7 +55,17 @@ const mapReservation = (row: ReservationRow): Reservation => {
       name: item.product_name,
       quantity: item.quantity,
     })),
-    productTotal: sale?.product_total ?? null,
+    productTotal: activeSale?.product_total ?? null,
+    voidedSales: row.sales.flatMap((sale) =>
+      sale.voided_at === null
+        ? []
+        : [{
+            id: sale.id,
+            total: sale.total,
+            voidedAt: sale.voided_at,
+            reason: sale.void_reason ?? "",
+          }]
+    ),
     status: row.status,
     completedAt: row.completed_at ?? null,
   };
@@ -100,6 +116,29 @@ export async function completeCheckout(
   }
 
   return data;
+}
+
+/** 会計を取り消して予約を会計前に戻し、更新後の予約を返す。売上の記録は残る。 */
+export async function voidCheckout(
+  reservationId: number,
+  reason: string
+): Promise<Reservation> {
+  const { error } = await supabase.rpc("void_checkout", {
+    p_reservation_id: reservationId,
+    p_reason: reason,
+  });
+
+  if (error) throw error;
+
+  const { data, error: fetchError } = await supabase
+    .from("reservations")
+    .select(RESERVATION_COLUMNS)
+    .eq("id", reservationId)
+    .single();
+
+  if (fetchError) throw fetchError;
+
+  return mapReservation(data);
 }
 
 /** 予約の商品をまとめて入れ替える。 */

@@ -1,3 +1,4 @@
+import { getTreatmentLabel } from "@/utils/customer";
 import type { Reservation } from "@/types/Reservation";
 
 type Props = {
@@ -22,7 +23,7 @@ export default function CustomerCard({
 
       <div>
         メニュー:
-        {selectedReservation.menu}
+        {getTreatmentLabel(selectedReservation)}
       </div>
 
       <div>

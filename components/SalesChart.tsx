@@ -11,7 +11,7 @@ export default function SalesChart({ sales }: { sales: SalesRecord[] }) {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (DAYS - 1 - i));
     const key = formatLocalDate(date);
     const total = sales
-      .filter((sale) => formatLocalDate(new Date(sale.created_at)) === key)
+      .filter((sale) => sale.sales_date === key)
       .reduce((sum, sale) => sum + sale.total, 0);
     return { key, label: `${date.getMonth() + 1}/${date.getDate()}`, total };
   });

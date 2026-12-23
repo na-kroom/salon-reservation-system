@@ -33,11 +33,8 @@ export const getLastVisit = (
         reservation.customerId === customerId &&
         reservation.status === "completed"
     )
-    .map((reservation) => ({
-      visitDate: reservation.completedAt
-        ? reservation.completedAt.slice(0, 10)
-        : reservation.date,
-    }))
+    // 会計が後日になることもあるため、会計日時ではなく予約日を来店日とする
+    .map((reservation) => ({ visitDate: reservation.date }))
     .sort(
       (a, b) =>
         new Date(b.visitDate).getTime() -
@@ -46,3 +43,8 @@ export const getLastVisit = (
 
   return completedReservations[0]?.visitDate ?? "-";
 };
+
+// 施術内容はメモに入力する運用のため、メモを優先して表示する
+export const getTreatmentLabel = (
+  reservation: Pick<Reservation, "memo" | "menu">
+): string => reservation.memo.trim() || reservation.menu || "施術内容 未入力";

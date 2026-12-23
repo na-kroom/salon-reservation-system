@@ -25,9 +25,8 @@ const getLastCompletedVisit = (
         reservation.status === "completed"
     )
     .map((reservation) => {
-      const date = reservation.completedAt
-        ? new Date(reservation.completedAt)
-        : new Date(`${reservation.date}T12:00:00`);
+      // 会計が後日になることもあるため、予約日を来店日とする
+      const date = new Date(`${reservation.date}T12:00:00`);
 
       return {
         date,
