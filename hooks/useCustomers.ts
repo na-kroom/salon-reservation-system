@@ -1,25 +1,8 @@
-import { useEffect, useState } from "react";
-import type { Customer } from "@/types/Customer";
+import { useRemoteList } from "@/hooks/useRemoteList";
 import { fetchCustomers } from "@/utils/customerApi";
 
 export function useCustomers() {
-  const [customers, setCustomers] =
-    useState<Customer[]>([]);
+  const { items, setItems, status, reload } = useRemoteList(fetchCustomers, "顧客");
 
-  useEffect(() => {
-    async function loadCustomers() {
-      try {
-        setCustomers(await fetchCustomers());
-      } catch (error) {
-        console.error("顧客データ取得失敗:", error);
-      }
-    }
-
-    loadCustomers();
-  }, []);
-
-  return {
-    customers,
-    setCustomers,
-  };
+  return { customers: items, setCustomers: setItems, status, reload };
 }

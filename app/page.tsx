@@ -2,6 +2,7 @@
  
  
 import { useEffect, useRef, useState } from "react";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabase } from "@/utils/supabase";
 import ReservationModal from "@/components/ReservationModal";
 import type { Reservation } from "@/types/Reservation";
@@ -29,15 +30,21 @@ import { createCustomer } from "@/utils/customerApi";
 import CustomerAnonymizationManagement from "@/components/CustomerAnonymizationManagement";
 import { getVisitCount, getTotalSales, getLastVisit } from "@/utils/customer";
 import SalesChart from "@/components/SalesChart";
+import LoadStatusPanel from "@/components/LoadStatusPanel";
+import type { LoadStatus } from "@/hooks/useRemoteList";
  
 export default function Home() {
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
   useEffect(() => {
   const checkUser = async () => {
-  const { data } = await supabase.auth.getUser();
- 
-      if (!data.user) {
+  const { data, error } = await supabase.auth.getUser();
+
+      // 通信エラーのときはログアウト扱いにせず、読み込み失敗として表示する
+      if (!data.user && !isAuthRetryableFetchError(error)) {
         window.location.href = "/login";
+        return;
       }
+      setIsAuthChecked(true);
     };
  
     checkUser();
@@ -46,6 +53,8 @@ export default function Home() {
   const {
     reservations,
     setReservations,
+    status: reservationsStatus,
+    reload: reloadReservations,
   } = useReservations();
  
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -79,6 +88,7 @@ export default function Home() {
       document.removeEventListener("keydown", handleEscape);
     };
   }, []);
+  const [isShopLoaded, setIsShopLoaded] = useState(false);
   const [shopName, setShopName] = useState("");
   const [shopPhone, setShopPhone] = useState("");
   const [shopAddress, setShopAddress] = useState("");
@@ -91,6 +101,7 @@ export default function Home() {
         setShopName(shop.name);
         setShopPhone(shop.phone);
         setShopAddress(shop.address);
+        setIsShopLoaded(true);
       } catch (error) {
         console.error("店舗情報の取得に失敗しました", error);
       }
@@ -185,6 +196,8 @@ export default function Home() {
   const {
     products,
     setProducts,
+    status: productsStatus,
+    reload: reloadProducts,
   } = useProducts();
  
   const [currentPage, setCurrentPage] = useState<
@@ -201,6 +214,8 @@ export default function Home() {
   >("home");
  
   const [salesRecords, setSalesRecords] = useState<SalesRecord[]>([]);
+  const [salesStatus, setSalesStatus] = useState<LoadStatus>("loading");
+  const [salesAttempt, setSalesAttempt] = useState(0);
  
   useEffect(() => {
     if (currentPage !== "home") return;
@@ -212,9 +227,11 @@ export default function Home() {
         const records = await fetchSales();
         if (isActive) {
           setSalesRecords(records);
+          setSalesStatus("ready");
         }
       } catch (error) {
         console.error("売上データの取得に失敗しました", error);
+        if (isActive) setSalesStatus("error");
       }
     };
  
@@ -223,7 +240,7 @@ export default function Home() {
     return () => {
       isActive = false;
     };
-  }, [currentPage]);
+  }, [currentPage, salesAttempt]);
  
   const [quickCustomerName, setQuickCustomerName] = useState("");
   const [customerRegisterReturnPage, setCustomerRegisterReturnPage] =
@@ -347,7 +364,19 @@ export default function Home() {
 const {
   customers,
   setCustomers,
+  status: customersStatus,
+  reload: reloadCustomers,
 } = useCustomers();
+
+const dataSources = [
+  { name: "予約", status: reservationsStatus, reload: reloadReservations },
+  { name: "顧客", status: customersStatus, reload: reloadCustomers },
+  { name: "商品", status: productsStatus, reload: reloadProducts },
+];
+const failedSources = isAuthChecked
+  ? dataSources.filter((source) => source.status === "error")
+  : [];
+const isDataReady = isAuthChecked && dataSources.every((source) => source.status === "ready");
  
 const [customerId, setCustomerId] = useState<number | null>(null);
  
@@ -544,6 +573,13 @@ const saveQuickCustomer = async () => {
     </div>
   </header>
   <div className="max-w-7xl mx-auto px-8 py-8">
+    {!isDataReady ? (
+      <LoadStatusPanel
+        failedNames={failedSources.map((source) => source.name)}
+        onRetry={() => failedSources.forEach((source) => source.reload())}
+      />
+    ) : (
+      <>
       {currentPage === "customer" && (
         <CustomerManagement
           customers={customers}
@@ -632,8 +668,8 @@ const saveQuickCustomer = async () => {
               (r) => r.date === formatLocalDate(new Date()) && r.status === "completed"
             ).length
           }
-          todaySales={calculateTodaySales(salesRecords, new Date())}
-          monthlySales={calculateMonthlySales(salesRecords, new Date())}
+          todaySales={salesStatus === "ready" ? calculateTodaySales(salesRecords, new Date()) : null}
+          monthlySales={salesStatus === "ready" ? calculateMonthlySales(salesRecords, new Date()) : null}
           customerCount={customers.length}
           todayReservations={reservations.filter(
             (r) => r.date === formatLocalDate(new Date())
@@ -644,7 +680,19 @@ const saveQuickCustomer = async () => {
             setCurrentPage("reservation");
           }}
         />
-        <SalesChart sales={salesRecords} />
+        {salesStatus === "ready" ? (
+          <SalesChart sales={salesRecords} />
+        ) : (
+          <div className="mt-6">
+            <LoadStatusPanel
+              failedNames={salesStatus === "error" ? ["売上"] : []}
+              onRetry={() => {
+                setSalesStatus("loading");
+                setSalesAttempt((current) => current + 1);
+              }}
+            />
+          </div>
+        )}
         </>
       )}
  
@@ -747,10 +795,16 @@ const saveQuickCustomer = async () => {
           <button
             type="button"
             onClick={handleSaveProfile}
-            className="rounded-lg bg-slate-800 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-700"
+            disabled={!isShopLoaded}
+            className="rounded-lg bg-slate-800 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             保存
           </button>
+          {!isShopLoaded && (
+            <p className="text-sm text-red-700">
+              店舗情報を読み込めていません。空の内容で上書きしないよう、保存を止めています。画面を再読み込みしてください。
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -818,6 +872,8 @@ const saveQuickCustomer = async () => {
     setIsCustomerModalOpen(true);
   }}
 />
+      </>
+    )}
     </div>
    </main>
  

@@ -276,7 +276,7 @@ export default function ReservationModal({
               onChange={(event) => setLane(event.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm"
             >
-              {["A", "B", "C", "D"].map((value) => <option key={value} value={value}>{value}</option>)}
+              {["A", "B"].map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </div>
 

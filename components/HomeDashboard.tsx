@@ -9,8 +9,9 @@ import { normalizeCustomerName } from "@/utils/customerFormat";
 type HomeDashboardProps = {
   todayReservationCount: number;
   completedCount: number;
-  todaySales: number;
-  monthlySales: number;
+  // 売上を読み込めていないときは null
+  todaySales: number | null;
+  monthlySales: number | null;
   customerCount: number;
   todayReservations: Reservation[];
   reservations: Reservation[];
@@ -64,11 +65,11 @@ export default function HomeDashboard({
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-sm font-medium text-slate-500">今日の売上</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">¥{todaySales.toLocaleString()}</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{todaySales === null ? "-" : `¥${todaySales.toLocaleString()}`}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-sm font-medium text-slate-500">今月売上</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">¥{monthlySales.toLocaleString()}</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{monthlySales === null ? "-" : `¥${monthlySales.toLocaleString()}`}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-sm font-medium text-slate-500">登録顧客</p>

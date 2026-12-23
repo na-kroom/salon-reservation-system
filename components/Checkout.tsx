@@ -1,48 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
-import type { Reservation, ReservationItem } from "@/types/Reservation";
+import type { Reservation } from "@/types/Reservation";
 import type { Product, ProductCategory } from "@/types/Product";
 import { completeCheckout } from "@/utils/reservationApi";
 import { normalizeCustomerName } from "@/utils/customerFormat";
+import { calculateCheckoutTotals, toCheckoutProducts, type CheckoutProduct } from "@/utils/checkout";
 
 type CheckoutProps = {
   reservations: Reservation[];
   setReservations: React.Dispatch<React.SetStateAction<Reservation[]>>;
   products: Product[];
 };
-
-type CheckoutProduct = {
-  id: number;
-  name: string;
-  price: number;
-  quantity: number;
-};
-
-// 予約に登録されている商品を、現在の商品名・価格で会計画面用のデータに変換する。
-function toCheckoutProducts(
-  reservationItems: ReservationItem[],
-  products: Product[]
-): { items: CheckoutProduct[]; missingNames: string[] } {
-  const items: CheckoutProduct[] = [];
-  const missingNames: string[] = [];
-
-  reservationItems.forEach((item) => {
-    const product = products.find((candidate) => candidate.id === item.productId);
-    if (!product) {
-      missingNames.push(item.name);
-      return;
-    }
-    items.push({
-      id: product.id,
-      name: product.name,
-      price: Number(product.price) || 0,
-      quantity: item.quantity,
-    });
-  });
-
-  return { items, missingNames };
-}
 
 const categories: (ProductCategory | "すべて")[] = [
   "すべて",
@@ -82,12 +51,7 @@ export default function Checkout({
   );
 
   const subtotal = Number(editingPrice) || 0;
-  const productTotal = checkoutProducts.reduce(
-    (sum, product) => sum + product.price * product.quantity,
-    0
-  );
-  const tax = Math.floor((subtotal + productTotal) * 0.1);
-  const total = subtotal + productTotal + tax;
+  const { productTotal, tax, total } = calculateCheckoutTotals(subtotal, checkoutProducts);
 
   const changePendingQuantity = (productId: number, change: number) => {
     setPendingQuantities((previous) => {

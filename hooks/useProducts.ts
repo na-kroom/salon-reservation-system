@@ -1,32 +1,8 @@
-import { useEffect, useState } from "react";
-import type { Product } from "@/types/Product";
+import { useRemoteList } from "@/hooks/useRemoteList";
 import { fetchProducts } from "@/utils/productApi";
 
 export function useProducts() {
-  const [products, setProducts] =
-    useState<Product[]>([]);
+  const { items, setItems, status, reload } = useRemoteList(fetchProducts, "商品");
 
-  useEffect(() => {
-    async function loadProducts() {
-      try {
-        const data = await fetchProducts();
-
-        if (data) {
-          setProducts(data);
-        }
-      } catch (error) {
-        console.error(
-          "商品データ取得失敗",
-          error
-        );
-      }
-    }
-
-    loadProducts();
-  }, []);
-
-  return {
-    products,
-    setProducts,
-  };
+  return { products: items, setProducts: setItems, status, reload };
 }
