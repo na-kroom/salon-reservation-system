@@ -15,7 +15,7 @@
 https://salon-reservation-system-phi.vercel.app
 
 - デモ用メールアドレス　demo@salon-demo.example
-- パスワード　１２３４５６
+- パスワード　123456
 
 ## 主な機能
 
