@@ -9,9 +9,7 @@ type ReservationPageProps = {
   date: Date;
   setDate: React.Dispatch<React.SetStateAction<Date>>;
 
-  setIsModalOpen: React.Dispatch<
-    React.SetStateAction<boolean>
-  >;
+  onNewReservation: () => void;
 
   times: string[];
   reservations: Reservation[];
@@ -30,7 +28,7 @@ type ReservationPageProps = {
 export default function ReservationPage({
   date,
   setDate,
-  setIsModalOpen,
+  onNewReservation,
   times,
   reservations,
   selectedDate,
@@ -176,7 +174,7 @@ export default function ReservationPage({
             {/* 予約追加：右寄せ */}
             <div className="flex justify-end">
               <button
-                onClick={() => setIsModalOpen(true)}
+                onClick={onNewReservation}
                 className="flex h-10 items-center justify-center rounded-lg bg-blue-700 px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-300"
               >
                 ＋ 予約を追加

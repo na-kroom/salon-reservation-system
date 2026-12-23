@@ -1,6 +1,6 @@
 "use client";
-
-
+ 
+ 
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/utils/supabase";
 import ReservationModal from "@/components/ReservationModal";
@@ -29,34 +29,34 @@ import { createCustomer } from "@/utils/customerApi";
 import CustomerAnonymizationManagement from "@/components/CustomerAnonymizationManagement";
 import { getVisitCount, getTotalSales, getLastVisit } from "@/utils/customer";
 import SalesChart from "@/components/SalesChart";
-
+ 
 export default function Home() {
   useEffect(() => {
   const checkUser = async () => {
   const { data } = await supabase.auth.getUser();
-
+ 
       if (!data.user) {
         window.location.href = "/login";
       }
     };
-
+ 
     checkUser();
   }, []);
-
+ 
   const {
     reservations,
     setReservations,
   } = useReservations();
-
+ 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isShopMenuOpen, setIsShopMenuOpen] = useState(false);
   const settingsMenuRef = useRef<HTMLDivElement>(null);
   const shopMenuRef = useRef<HTMLDivElement>(null);
-
+ 
   useEffect(() => {
     const handleOutsideClick = (event: PointerEvent) => {
       const target = event.target as Node;
-
+ 
       if (settingsMenuRef.current && !settingsMenuRef.current.contains(target)) {
         setIsMenuOpen(false);
       }
@@ -64,14 +64,14 @@ export default function Home() {
         setIsShopMenuOpen(false);
       }
     };
-
+ 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsMenuOpen(false);
         setIsShopMenuOpen(false);
       }
     };
-
+ 
     document.addEventListener("pointerdown", handleOutsideClick);
     document.addEventListener("keydown", handleEscape);
     return () => {
@@ -87,7 +87,7 @@ export default function Home() {
       try {
         const shop = await getCurrentShop();
   
-
+ 
         setShopName(shop.name);
         setShopPhone(shop.phone);
         setShopAddress(shop.address);
@@ -95,13 +95,13 @@ export default function Home() {
         console.error("店舗情報の取得に失敗しました", error);
       }
     };
-
+ 
     loadShop();
   }, []);
   const handleSaveProfile = async () => {
     try {
       const shopId = await getCurrentShopId();
-
+ 
       const { data, error } = await supabase
         .from("shops")
         .update({
@@ -112,15 +112,15 @@ export default function Home() {
         .eq("id", shopId)
         .select()
         .single();
-
+ 
       if (error) {
         throw error;
       }
-
+ 
       if (!data) {
         throw new Error("店舗情報を更新できませんでした");
       }
-
+ 
       alert("店舗情報を保存しました");
     } catch (error) {
       console.error("店舗情報の保存に失敗しました:", error);
@@ -147,7 +147,7 @@ export default function Home() {
     "18:00",
     "18:30",
   ];
-
+ 
   const handleLogout = async () => {
     await supabase.auth.signOut();
     window.location.href = "/login";
@@ -166,7 +166,7 @@ export default function Home() {
     useState(false);
   const [isCustomerProfileOpen, setIsCustomerProfileOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
-
+ 
   const [editingId, setEditingId] =
     useState<number | null>(null);
   const [product, setProduct] =
@@ -174,7 +174,7 @@ export default function Home() {
   const visitCount = selectedReservation
     ? getVisitCount(reservations, selectedReservation.customerId)
     : 0;
-
+ 
   const totalSales = selectedReservation
     ? getTotalSales(reservations, selectedReservation.customerId)
     : 0;
@@ -184,14 +184,14 @@ export default function Home() {
         selectedReservation.customerId
       )
     : "-";
-
+ 
   const {
     products,
     setProducts,
   } = useProducts();
   const [selectedProductId, setSelectedProductId] =
     useState("");
-
+ 
   const [currentPage, setCurrentPage] = useState<
     | "home"
     | "reservation"
@@ -204,14 +204,14 @@ export default function Home() {
     | "hidden-customers"
     | "customer-anonymization"
   >("home");
-
+ 
   const [salesRecords, setSalesRecords] = useState<SalesRecord[]>([]);
-
+ 
   useEffect(() => {
     if (currentPage !== "home") return;
-
+ 
     let isActive = true;
-
+ 
     const loadSales = async () => {
       try {
         const records = await fetchSales();
@@ -222,14 +222,14 @@ export default function Home() {
         console.error("売上データの取得に失敗しました", error);
       }
     };
-
+ 
     loadSales();
-
+ 
     return () => {
       isActive = false;
     };
   }, [currentPage]);
-
+ 
   const [quickCustomerName, setQuickCustomerName] = useState("");
   const [customerRegisterReturnPage, setCustomerRegisterReturnPage] =
   useState<"reservation" | "customer-settings">("reservation");
@@ -238,27 +238,35 @@ export default function Home() {
   const [quickCustomerMemo, setQuickCustomerMemo] = useState("");
     const [duration, setDuration] =
       useState(60);
-
+ 
   const endTime =
     calculateEndTime(
       startTime,
       duration
     );
-
-
-
+ 
+ 
+ 
   const handleReservationSubmit = async() => {
+    const editingReservation = reservations.find((item) => item.id === editingId);
+ 
+    // 会計済みの予約は売上の根拠になるため、変更させない
+    if (editingReservation?.status === "completed") {
+      alert("会計済みの予約は編集できません。");
+      return;
+    }
+ 
     if (!customer || customerId === null) {
       alert("顧客を一覧から選択するか、新規顧客を仮登録してください。");
       return;
     }
-
+ 
     const selectedDate = formatLocalDate(date);
     
     const activeReservations = reservations.filter(
       (r) => r.status !== "cancelled"
     );
-
+ 
     const isDuplicate = isReservationOverlap({
       reservations: activeReservations,
       date: selectedDate,
@@ -268,7 +276,7 @@ export default function Home() {
       excludeReservationId:
         editingId ?? undefined,
     });
-
+ 
   if (isDuplicate) {
     alert("この時間・レーンには既に予約があります。");
     return;
@@ -284,9 +292,8 @@ export default function Home() {
     price: Number(price) || 0,
     memo,
     product,
-    status: editingId !== null
-      ? reservations.find((item) => item.id === editingId)?.status ?? "reserved"
-      : "reserved",
+    status: editingReservation?.status ?? "reserved",
+    completedAt: editingReservation?.completedAt ?? null,
   };
   if (editingId !== null) {
     try {
@@ -295,7 +302,7 @@ export default function Home() {
         editingId,
         reservationData
       );
-
+ 
       setReservations((prev) =>
         prev.map((reservation) =>
           reservation.id === editingId
@@ -311,12 +318,12 @@ export default function Home() {
       alert("予約編集に失敗しました。");
       return;
     }
-
+ 
     setEditingId(null);
     setCustomerId(null);
     setCustomer("");
     setIsModalOpen(false);
-
+ 
     return;
   }
   try {
@@ -324,12 +331,12 @@ export default function Home() {
       await createReservationToSupabase(
       reservationData
       );
-
+ 
     setReservations((prev) => [
       ...prev,
       newReservation,
     ]);
-
+ 
     setIsModalOpen(false);
   } catch (error) {
     console.error(
@@ -340,22 +347,42 @@ export default function Home() {
     return;
   }
 };
-
-
+ 
+ 
 const {
   customers,
   setCustomers,
 } = useCustomers();
-
+ 
 const [customerId, setCustomerId] = useState<number | null>(null);
+ 
+// 前回の編集内容が残っていると別の予約を上書きしてしまうため、新規登録の前に必ず初期化する
+const resetReservationForm = () => {
+  setEditingId(null);
+  setCustomerId(null);
+  setCustomer("");
+  setMenu("カット");
+  setPrice("");
+  setMemo("");
+  setProduct("");
+  setSelectedProductId("");
+  setDuration(60);
+};
+ 
+const openNewReservation = () => {
+  resetReservationForm();
+  setIsModalOpen(true);
+};
+ 
 const handleReserveWithCustomer = (selectedCustomer: Customer) => {
+  resetReservationForm();
   setCustomer(selectedCustomer.name);
   setCustomerId(selectedCustomer.id);
   setDate(new Date());
   setStartTime("10:00");
   setIsModalOpen(true);
 };
-
+ 
 const openQuickCustomerRegistration = () => {
   setCustomerRegisterReturnPage("reservation");
   setQuickCustomerName("");
@@ -365,7 +392,7 @@ const openQuickCustomerRegistration = () => {
   setIsModalOpen(false);
   setCurrentPage("customer-register");
 };
-
+ 
 const saveQuickCustomer = async () => {
   const name = normalizeCustomerName(quickCustomerName);
   if (!name) { alert("顧客名を入力してください。"); return; }
@@ -387,11 +414,11 @@ const saveQuickCustomer = async () => {
     alert("仮登録に失敗しました。データベースの設定を確認してください。");
   }
 };
-
-
+ 
+ 
   return (
-
-
+ 
+ 
     
 <main className="min-h-screen bg-slate-50">
   <header className="sticky top-0 z-50 border-b border-slate-200 bg-white">
@@ -414,7 +441,7 @@ const saveQuickCustomer = async () => {
           <span className="mt-0.5 block text-xs text-slate-500">美容室管理システム</span>
         </span>
       </button>
-
+ 
       <nav className="flex min-w-0 flex-1 items-center justify-center gap-1 lg:gap-2" aria-label="メインナビゲーション">
         {([
           { id: "home", label: "ダッシュボード", icon: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></> },
@@ -440,7 +467,7 @@ const saveQuickCustomer = async () => {
           </button>
         ))}
       </nav>
-
+ 
       <div className="flex shrink-0 items-center gap-3">
         <div className="relative" ref={shopMenuRef}>
           <button
@@ -479,7 +506,7 @@ const saveQuickCustomer = async () => {
             </div>
           )}
         </div>
-
+ 
         <div className="relative" ref={settingsMenuRef}>
           <button
             type="button"
@@ -506,7 +533,7 @@ const saveQuickCustomer = async () => {
               >
                 店舗情報
               </button>
-
+ 
               <div className="my-2 border-t border-slate-100" />
               <button
                 type="button"
@@ -535,7 +562,7 @@ const saveQuickCustomer = async () => {
           onOpenCustomerProfile={(selected) => { setSelectedCustomer(selected); setIsCustomerProfileOpen(true); }}
         />
       )}
-
+ 
       {currentPage === "customer-settings" && (
         <div className="mx-auto max-w-3xl">
           <div className="mb-6 flex items-center justify-between">
@@ -550,7 +577,7 @@ const saveQuickCustomer = async () => {
               戻る
             </button>
           </div>
-
+ 
           <div className="space-y-3">
             <button
               type="button"
@@ -601,7 +628,7 @@ const saveQuickCustomer = async () => {
         />
           </>
       )}
-
+ 
       {currentPage === "home" && (
       <>
         <HomeDashboard
@@ -628,14 +655,14 @@ const saveQuickCustomer = async () => {
         <SalesChart sales={salesRecords} />
         </>
       )}
-
+ 
     {currentPage === "reservation" && (
     <>
     <ReservationPage
       date={date}
       setDate={setDate}
-      setIsModalOpen={setIsModalOpen}
-
+      onNewReservation={openNewReservation}
+ 
       customers={customers}
       times={times}
       reservations={reservations}
@@ -645,7 +672,7 @@ const saveQuickCustomer = async () => {
     />
     </>
     )}
-
+ 
   {currentPage === "checkout" && (
     <Checkout
       reservations={reservations}
@@ -659,8 +686,8 @@ const saveQuickCustomer = async () => {
     <h2 className="text-xl font-semibold text-slate-900">
       新規顧客の仮登録
     </h2>
-
-
+ 
+ 
   </div>
       <p className="mt-2 text-sm text-slate-500">予約に必要な情報だけで登録できます。フリガナ・電話番号は後から追加できます。</p>
       <div className="mt-6 space-y-4">
@@ -675,21 +702,21 @@ const saveQuickCustomer = async () => {
       </div>
     </div>
   )}
-
+ 
   {currentPage === "profile" && (
     <div className="mx-auto max-w-3xl">
-
+ 
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <h3 className="text-lg font-semibold text-slate-900">
           店舗情報
         </h3>
-
+ 
         <div className="mt-6 space-y-5">
           <div>
             <label className="text-sm font-medium text-slate-700">
               店舗名
             </label>
-
+ 
           <input
             type="text"
             value={shopName}
@@ -697,7 +724,7 @@ const saveQuickCustomer = async () => {
             className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-100"
           />
           </div>
-
+ 
           <div>
             <label className="text-sm font-medium text-slate-700">
               電話番号
@@ -710,12 +737,12 @@ const saveQuickCustomer = async () => {
             className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-100"
           />
           </div>
-
+ 
           <div>
             <label className="text-sm font-medium text-slate-700">
               住所
             </label>
-
+ 
           
             <input
               type="text"
@@ -738,10 +765,10 @@ const saveQuickCustomer = async () => {
   )}
 <ReservationModal
   isOpen={isModalOpen}
-
+ 
   customer={customer}
   setCustomer={setCustomer}
-
+ 
   customerId={customerId}
   setCustomerId={setCustomerId}
   startTime={startTime}
@@ -813,7 +840,8 @@ const saveQuickCustomer = async () => {
 />
     </div>
    </main>
-
+ 
 );
 }
-
+ 
+ 

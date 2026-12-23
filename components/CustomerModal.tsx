@@ -182,6 +182,9 @@ export default function CustomerModal({
 
   if (!isOpen || !selectedReservation) return null;
 
+  // 会計済みの予約は売上の根拠になるため、変更・削除させない
+  const isCompleted = selectedReservation.status === "completed";
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div className="flex max-h-[85vh] w-[650px] flex-col overflow-hidden rounded-xl bg-white shadow-xl">
@@ -247,7 +250,7 @@ export default function CustomerModal({
             <div className="flex items-center gap-1.5 pb-0.5">
               <button
                 type="button"
-                disabled={selectedReservation.status === "cancelled" || selectedReservation.status === "completed"}
+                disabled={selectedReservation.status === "cancelled" || isCompleted}
                 onClick={async () => {
                   if (!confirm("この予約をキャンセルしますか？")) return;
                   try {
@@ -268,6 +271,7 @@ export default function CustomerModal({
               </button>
               <button
                 type="button"
+                disabled={isCompleted}
                 onClick={async () => {
                   if (!confirm("この予約を削除しますか？")) return;
                   try {
@@ -280,7 +284,7 @@ export default function CustomerModal({
                     alert("予約削除に失敗しました。");
                   }
                 }}
-                className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 削除
               </button>
@@ -326,6 +330,7 @@ export default function CustomerModal({
         <div className="mb-4 flex justify-end">
           <button
             type="button"
+            disabled={isCompleted}
             onClick={() => {
               if (!selectedReservation) return;
 
@@ -349,7 +354,7 @@ export default function CustomerModal({
               setIsModalOpen(true);
               onClose();
             }}
-             className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+             className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
             予約編集
           </button>
@@ -382,8 +387,9 @@ export default function CustomerModal({
 
             <button
               type="button"
+              disabled={isCompleted}
               onClick={() => setShowProductPicker(true)}
-              className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               商品を追加・変更
             </button>
@@ -396,17 +402,19 @@ export default function CustomerModal({
             <input
               type="number"
               min="0"
+              disabled={isCompleted}
               value={inlinePrice}
               onChange={(event) => setInlinePrice(event.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
           <div className="mt-4 flex justify-end">
             <button
               type="button"
+              disabled={isCompleted}
               onClick={saveInlineAccounting}
-              className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               施術金額を保存
             </button>
