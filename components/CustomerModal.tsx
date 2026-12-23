@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Reservation } from "@/types/Reservation";
 import type { Product, ProductCategory } from "@/types/Product";
-import { deleteReservation, updateReservation } from "@/utils/reservationApi";
+import { deleteReservation, saveReservationItems, updateReservation } from "@/utils/reservationApi";
 
 type Props = {
   isOpen: boolean;
@@ -12,8 +12,6 @@ type Props = {
   lastVisit: string;
   reservations: Reservation[];
   products: Product[];
-  setProduct: React.Dispatch<React.SetStateAction<string>>;
-  setSelectedProductId: React.Dispatch<React.SetStateAction<string>>;
   setDate: React.Dispatch<React.SetStateAction<Date>>;
   setStartTime: React.Dispatch<React.SetStateAction<string>>;
   setLane: React.Dispatch<React.SetStateAction<string>>;
@@ -67,8 +65,6 @@ export default function CustomerModal({
   setMemo,
   setReservations,
   products,
-  setProduct,
-  setSelectedProductId,
   setDate,
   setStartTime,
   setLane,
@@ -81,7 +77,8 @@ export default function CustomerModal({
   const [showProductPicker, setShowProductPicker] = useState(false);
   const [activeProductCategory, setActiveProductCategory] =
     useState<ProductCategory | "すべて">("すべて");
-  const [draftProducts, setDraftProducts] = useState<Record<string, number>>({});
+  // 商品IDごとの個数
+  const [draftProducts, setDraftProducts] = useState<Map<number, number>>(new Map());
 
   const productCategories: Array<ProductCategory | "すべて"> = [
     "すべて",
@@ -91,35 +88,23 @@ export default function CustomerModal({
     "その他",
   ];
 
-  const parseProductSelection = (value: string): Record<string, number> => {
-    const result: Record<string, number> = {};
-    value.split("、").map((part) => part.trim()).filter(Boolean).forEach((part) => {
-      const match = part.match(/^(.*?)(?:\s*[×xX]\s*(\d+))?$/);
-      if (!match) return;
-      const name = match[1].trim();
-      const quantity = Math.max(1, Number(match[2] ?? 1));
-      if (name) result[name] = (result[name] ?? 0) + quantity;
-    });
-    return result;
-  };
-
-  const formatProductSelection = (selection: Record<string, number>) =>
-    Object.entries(selection)
-      .filter(([, quantity]) => quantity > 0)
-      .map(([name, quantity]) => quantity > 1 ? `${name} × ${quantity}` : name)
-      .join("、");
-
   // 表示する予約が変わったら、入力欄をその予約の内容にそろえる
   if (selectedReservation !== prevReservation) {
     setPrevReservation(selectedReservation);
     if (selectedReservation) {
-      setDraftProducts(parseProductSelection(selectedReservation.product ?? ""));
+      setDraftProducts(
+        new Map(
+          selectedReservation.items.flatMap((item) =>
+            item.productId === null ? [] : [[item.productId, item.quantity] as const]
+          )
+        )
+      );
       setInlinePrice(String(selectedReservation.price ?? 0));
     }
   }
 
-  const selectedProducts = Object.entries(draftProducts)
-    .map(([name, quantity]) => ({ product: products.find((item) => item.name === name), quantity }))
+  const selectedProducts = Array.from(draftProducts)
+    .map(([productId, quantity]) => ({ product: products.find((item) => item.id === productId), quantity }))
     .filter((entry): entry is { product: Product; quantity: number } => Boolean(entry.product));
   const productTotal = selectedProducts.reduce(
     (sum, entry) => sum + (Number(entry.product.price) || 0) * entry.quantity,
@@ -133,27 +118,33 @@ export default function CustomerModal({
   );
 
   // 商品の個数は編集中に保持し、「保存」で予約に反映する。
-  const changeProductQuantity = (name: string, delta: number) => {
+  const changeProductQuantity = (productId: number, delta: number) => {
     setDraftProducts((prev) => {
-      const nextQuantity = Math.max(0, (prev[name] ?? 0) + delta);
-      const next = { ...prev };
-      if (nextQuantity === 0) delete next[name];
-      else next[name] = nextQuantity;
+      const nextQuantity = Math.max(0, (prev.get(productId) ?? 0) + delta);
+      const next = new Map(prev);
+      if (nextQuantity === 0) next.delete(productId);
+      else next.set(productId, nextQuantity);
       return next;
     });
   };
 
   const saveSelectedProducts = async () => {
     if (!selectedReservation) return;
-    const nextProductText = formatProductSelection(draftProducts);
     try {
-      const updated = await updateReservation(selectedReservation.id, {
+      await saveReservationItems(
+        selectedReservation.id,
+        selectedProducts.map(({ product, quantity }) => ({ productId: product.id, quantity }))
+      );
+      const updated: Reservation = {
         ...selectedReservation,
-        product: nextProductText,
-      });
+        items: selectedProducts.map(({ product, quantity }) => ({
+          productId: product.id,
+          name: product.name,
+          quantity,
+        })),
+      };
       setReservations((prev) => prev.map((item) => item.id === updated.id ? updated : item));
       setSelectedReservation(updated);
-      setProduct(nextProductText);
       setShowProductPicker(false);
       alert("商品を保存しました。");
     } catch (error) {
@@ -184,6 +175,20 @@ export default function CustomerModal({
 
   // 会計済みの予約は売上の根拠になるため、変更・削除させない
   const isCompleted = selectedReservation.status === "completed";
+
+  // 会計済みは会計時の名前、会計前は現在の商品名で表示する
+  const savedItems = selectedReservation.items.map((item) => ({
+    ...item,
+    label: isCompleted
+      ? item.name
+      : products.find((product) => product.id === item.productId)?.name ?? `${item.name}（削除済みの商品）`,
+  }));
+  const savedProductTotal =
+    selectedReservation.productTotal ??
+    selectedReservation.items.reduce((sum, item) => {
+      const product = products.find((candidate) => candidate.id === item.productId);
+      return sum + (Number(product?.price) || 0) * item.quantity;
+    }, 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -340,9 +345,6 @@ export default function CustomerModal({
               setMenu(selectedReservation.menu);
               setPrice(String(selectedReservation.price));
               setMemo(selectedReservation.memo);
-              setProduct(selectedReservation.product ?? "");
-              const matchedProduct = products.find((item) => item.name === selectedReservation.product);
-              setSelectedProductId(matchedProduct ? String(matchedProduct.id) : "");
               const [year, month, day] = selectedReservation.date.split("-").map(Number);
               setDate(new Date(year, month - 1, day));
               setStartTime(selectedReservation.startTime);
@@ -369,11 +371,11 @@ export default function CustomerModal({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              {Object.keys(draftProducts).length > 0 ? (
+              {savedItems.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
-                  {Object.entries(draftProducts).map(([name, quantity]) => (
-                    <span key={name} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm text-slate-700">
-                      {name} × {quantity}
+                  {savedItems.map((item) => (
+                    <span key={`${item.productId}-${item.name}`} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm text-slate-700">
+                      {item.label} × {item.quantity}
                     </span>
                   ))}
                 </div>
@@ -381,7 +383,7 @@ export default function CustomerModal({
                 <p className="text-sm text-slate-400">商品を選択してください</p>
               )}
               <p className="mt-2 text-sm font-semibold text-slate-800">
-                商品合計：¥{productTotal.toLocaleString()}
+                商品合計：¥{savedProductTotal.toLocaleString()}
               </p>
             </div>
 
@@ -461,7 +463,7 @@ export default function CustomerModal({
                     </p>
                   ) : (
                     visibleProducts.map((item) => {
-                      const quantity = draftProducts[item.name] ?? 0;
+                      const quantity = draftProducts.get(item.id) ?? 0;
                       return (
                         <div key={item.id} className="flex w-full items-center justify-between gap-4 border-b border-slate-100 bg-white px-4 py-4 last:border-b-0">
                           <span className="min-w-0">
@@ -469,9 +471,9 @@ export default function CustomerModal({
                             <span className="mt-1 block text-sm text-slate-500">¥{Number(item.price || 0).toLocaleString()}</span>
                           </span>
                           <span className="flex shrink-0 items-center gap-3">
-                            <button type="button" onClick={() => changeProductQuantity(item.name, -1)} disabled={quantity === 0} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-lg text-slate-600 disabled:opacity-30" aria-label={`${item.name}を1個減らす`}>−</button>
+                            <button type="button" onClick={() => changeProductQuantity(item.id, -1)} disabled={quantity === 0} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-lg text-slate-600 disabled:opacity-30" aria-label={`${item.name}を1個減らす`}>−</button>
                             <span className="min-w-5 text-center text-sm font-semibold">{quantity}</span>
-                            <button type="button" onClick={() => changeProductQuantity(item.name, 1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-lg text-slate-600" aria-label={`${item.name}を1個増やす`}>+</button>
+                            <button type="button" onClick={() => changeProductQuantity(item.id, 1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-lg text-slate-600" aria-label={`${item.name}を1個増やす`}>+</button>
                           </span>
                         </div>
                       );
@@ -482,17 +484,17 @@ export default function CustomerModal({
                 <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-sm font-semibold text-slate-800">
-                      選択商品：{Object.values(draftProducts).reduce((sum, quantity) => sum + quantity, 0)}点
+                      選択商品：{selectedProducts.reduce((sum, entry) => sum + entry.quantity, 0)}点
                     </span>
                     <span className="text-base font-bold text-slate-900">
                       商品合計：¥{productTotal.toLocaleString()}
                     </span>
                   </div>
-                  {Object.keys(draftProducts).length > 0 && (
+                  {selectedProducts.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {Object.entries(draftProducts).map(([name, quantity]) => (
-                        <span key={name} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">
-                          {name} × {quantity}
+                      {selectedProducts.map(({ product, quantity }) => (
+                        <span key={product.id} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">
+                          {product.name} × {quantity}
                         </span>
                       ))}
                     </div>

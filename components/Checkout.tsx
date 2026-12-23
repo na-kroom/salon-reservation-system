@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import type { Reservation } from "@/types/Reservation";
+import type { Reservation, ReservationItem } from "@/types/Reservation";
 import type { Product, ProductCategory } from "@/types/Product";
 import { completeCheckout } from "@/utils/reservationApi";
 import { normalizeCustomerName } from "@/utils/customerFormat";
@@ -19,42 +19,25 @@ type CheckoutProduct = {
   quantity: number;
 };
 
-// 予約詳細に保存されている「商品名 × 数量」を会計画面用の商品データに変換する。
-function parseReservationProducts(
-  value: string | null | undefined,
+// 予約に登録されている商品を、現在の商品名・価格で会計画面用のデータに変換する。
+function toCheckoutProducts(
+  reservationItems: ReservationItem[],
   products: Product[]
 ): { items: CheckoutProduct[]; missingNames: string[] } {
-  if (!value?.trim()) return { items: [], missingNames: [] };
-
-  const quantities = new Map<string, number>();
-  value
-    .split(/[、,，]/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .forEach((part) => {
-      const match = part.match(/^(.*?)(?:\s*[×xX]\s*(\d+))?$/);
-      if (!match) return;
-      const name = match[1].trim();
-      const quantity = Number(match[2] ?? 1);
-      if (name && Number.isInteger(quantity) && quantity > 0) {
-        quantities.set(name, (quantities.get(name) ?? 0) + quantity);
-      }
-    });
-
   const items: CheckoutProduct[] = [];
   const missingNames: string[] = [];
 
-  quantities.forEach((quantity, name) => {
-    const product = products.find((item) => item.name === name);
+  reservationItems.forEach((item) => {
+    const product = products.find((candidate) => candidate.id === item.productId);
     if (!product) {
-      missingNames.push(name);
+      missingNames.push(item.name);
       return;
     }
     items.push({
       id: product.id,
       name: product.name,
       price: Number(product.price) || 0,
-      quantity,
+      quantity: item.quantity,
     });
   });
 
@@ -166,7 +149,7 @@ export default function Checkout({
     }
 
     if (unmatchedReservationProducts.length > 0) {
-      alert(`商品マスタで確認できない商品があります：${unmatchedReservationProducts.join("、")}。商品管理を確認してください。`);
+      alert(`商品マスタで確認できない商品があります：${unmatchedReservationProducts.join("、")}。予約詳細の「商品を追加・変更」から選び直してください。`);
       return;
     }
 
@@ -189,6 +172,12 @@ export default function Checkout({
             ? {
                 ...reservation,
                 price: servicePrice,
+                items: checkoutProducts.map((product) => ({
+                  productId: product.id,
+                  name: product.name,
+                  quantity: product.quantity,
+                })),
+                productTotal,
                 status: "completed",
                 completedAt: new Date().toISOString(),
               }
@@ -264,11 +253,11 @@ export default function Checkout({
                     setUnmatchedReservationProducts([]);
 
                     if (reservation) {
-                      const parsed = parseReservationProducts(reservation.product, products);
+                      const parsed = toCheckoutProducts(reservation.items, products);
                       setCheckoutProducts(parsed.items);
                       setUnmatchedReservationProducts(parsed.missingNames);
                       if (parsed.missingNames.length > 0) {
-                        alert(`商品マスタで確認できない商品があります：${parsed.missingNames.join("、")}。商品管理を確認してください。`);
+                        alert(`商品マスタで確認できない商品があります：${parsed.missingNames.join("、")}。予約詳細の「商品を追加・変更」から選び直してください。`);
                       }
                     }
 

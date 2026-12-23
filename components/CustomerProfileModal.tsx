@@ -33,7 +33,7 @@ export default function CustomerProfileModal({
   const completed = customerReservations.filter((item) => item.status === "completed");
   const totalSales = completed.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
   const lastVisit = completed[0]?.date ?? "-";
-  const purchases = customerReservations.filter((item) => Boolean(item.product));
+  const purchases = completed.filter((item) => item.items.length > 0);
   const totalPurchasePages = Math.max(1, Math.ceil(purchases.length / PAGE_SIZE));
   const totalVisitPages = Math.max(1, Math.ceil(customerReservations.length / PAGE_SIZE));
   const visiblePurchases = purchases.slice((purchasePage - 1) * PAGE_SIZE, purchasePage * PAGE_SIZE);
@@ -107,10 +107,10 @@ export default function CustomerProfileModal({
                       {visiblePurchases.map((item) => (
                         <div key={`purchase-${item.id}`} className="flex items-center justify-between gap-4 py-3">
                           <div>
-                            <p className="text-sm font-semibold text-slate-900">{item.product}</p>
+                            <p className="text-sm font-semibold text-slate-900">{item.items.map((product) => `${product.name} × ${product.quantity}`).join("、")}</p>
                             <p className="mt-1 text-xs text-slate-500">{item.date}</p>
                           </div>
-                          <p className="text-sm font-medium text-slate-700">¥{(Number(item.price) || 0).toLocaleString()}</p>
+                          <p className="text-sm font-medium text-slate-700">{item.productTotal === null ? "-" : `¥${item.productTotal.toLocaleString()}`}</p>
                         </div>
                       ))}
                     </div>

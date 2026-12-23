@@ -169,8 +169,6 @@ export default function Home() {
  
   const [editingId, setEditingId] =
     useState<number | null>(null);
-  const [product, setProduct] =
-    useState("");
   const visitCount = selectedReservation
     ? getVisitCount(reservations, selectedReservation.customerId)
     : 0;
@@ -189,8 +187,6 @@ export default function Home() {
     products,
     setProducts,
   } = useProducts();
-  const [selectedProductId, setSelectedProductId] =
-    useState("");
  
   const [currentPage, setCurrentPage] = useState<
     | "home"
@@ -281,7 +277,7 @@ export default function Home() {
     alert("この時間・レーンには既に予約があります。");
     return;
   }
-    const reservationData: Omit<Reservation, "id"> = {
+    const reservationData: Omit<Reservation, "id" | "items" | "productTotal"> = {
     customerId: customerId ?? 0,
     customer,
     lane,
@@ -291,7 +287,6 @@ export default function Home() {
     menu,
     price: Number(price) || 0,
     memo,
-    product,
     status: editingReservation?.status ?? "reserved",
     completedAt: editingReservation?.completedAt ?? null,
   };
@@ -364,8 +359,6 @@ const resetReservationForm = () => {
   setMenu("カット");
   setPrice("");
   setMemo("");
-  setProduct("");
-  setSelectedProductId("");
   setDuration(60);
 };
  
@@ -786,11 +779,6 @@ const saveQuickCustomer = async () => {
   price={price}
   setPrice={setPrice}
   onSubmit={handleReservationSubmit}
-  products={products}
-  selectedProductId={selectedProductId}
-  setSelectedProductId={setSelectedProductId}
-  product={product}
-  setProduct={setProduct}
   date={date}
   setDate={setDate}
   customers={customers}
@@ -816,8 +804,6 @@ const saveQuickCustomer = async () => {
   setReservations={setReservations}
   reservations={reservations}
   products={products}
-  setProduct={setProduct}
-  setSelectedProductId={setSelectedProductId}
   setDate={setDate}
   setStartTime={setStartTime}
   setLane={setLane}

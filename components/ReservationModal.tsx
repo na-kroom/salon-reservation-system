@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import type { Product } from "@/types/Product";
 import type { Customer } from "@/types/Customer";
 
 type Props = {
@@ -27,11 +26,6 @@ type Props = {
   price: string;
   setPrice: React.Dispatch<React.SetStateAction<string>>;
   onSubmit: () => Promise<void>;
-  products: Product[];
-  selectedProductId: string;
-  setSelectedProductId: React.Dispatch<React.SetStateAction<string>>;
-  product: string;
-  setProduct: React.Dispatch<React.SetStateAction<string>>;
   customers: Customer[];
   onClose: () => void;
   onCreateNewCustomer: () => void;
@@ -72,11 +66,6 @@ export default function ReservationModal({
   price,
   setPrice,
   onSubmit,
-  products,
-  selectedProductId,
-  setSelectedProductId,
-  product,
-  setProduct,
   customers,
   onClose,
   onCreateNewCustomer,
@@ -147,19 +136,6 @@ export default function ReservationModal({
     setCustomer(selected.name);
     setCustomerSearch(selected.name);
     setIsCustomerListOpen(false);
-  };
-
-  const handleProductChange = (value: string) => {
-    setSelectedProductId(value);
-    const selected = products.find((item) => String(item.id) === value);
-    if (!selected) {
-      setProduct("");
-      return;
-    }
-    setProduct(selected.name);
-    if ("price" in selected && selected.price !== undefined) {
-      setPrice(String(selected.price));
-    }
   };
 
   const dateValue = [
@@ -353,3 +329,5 @@ export default function ReservationModal({
     </div>
   );
 }
+
+
