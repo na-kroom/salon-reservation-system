@@ -8,45 +8,11 @@ type Props = {
   isOpen: boolean;
   onClose: () => void;
   selectedReservation: Reservation | null;
-  visitCount: number;
-  totalSales: number;
-  lastVisit: string;
-  reservations: Reservation[];
+  setSelectedReservation: React.Dispatch<React.SetStateAction<Reservation | null>>;
+  setReservations: React.Dispatch<React.SetStateAction<Reservation[]>>;
   products: Product[];
-  setDate: React.Dispatch<React.SetStateAction<Date>>;
-  setStartTime: React.Dispatch<React.SetStateAction<string>>;
-  setLane: React.Dispatch<React.SetStateAction<string>>;
-  setDuration: React.Dispatch<React.SetStateAction<number>>;
+  onEdit: (reservation: Reservation) => void;
   onOpenCustomerProfile: (customerId: number) => void;
-    setSelectedReservation: React.Dispatch<
-    React.SetStateAction<Reservation | null>
-    >
-    setEditingId: React.Dispatch<
-    React.SetStateAction<number | null>
-    >;
-
-    setCustomerId: React.Dispatch<
-    React.SetStateAction<number | null>
-    >;
-
-    setCustomer: React.Dispatch<
-    React.SetStateAction<string>
-    >;
-
-    setPrice: React.Dispatch<
-    React.SetStateAction<string>
-    >;
-
-    setMemo: React.Dispatch<
-    React.SetStateAction<string>
-    >;
-
-    setIsModalOpen: React.Dispatch<
-    React.SetStateAction<boolean>
-    >;
-    setReservations: React.Dispatch<
-      React.SetStateAction<Reservation[]>
-    >;
 };
 
 const VOID_REASONS = ["施術金額の間違い", "商品の間違い", "予約の選び間違い", "返金", "その他"];
@@ -56,20 +22,11 @@ export default function CustomerModal({
   onClose,
   selectedReservation,
   setSelectedReservation,
-  setEditingId,
-  setCustomerId,
-  setCustomer,
-  setPrice,
-  setMemo,
   setReservations,
   products,
-  setDate,
-  setStartTime,
-  setLane,
-  setDuration,
+  onEdit,
   onOpenCustomerProfile,
-  setIsModalOpen
-  }: Props) {
+}: Props) {
   const [prevReservation, setPrevReservation] = useState<Reservation | null>(null);
   const [inlinePrice, setInlinePrice] = useState("");
   const [voidReason, setVoidReason] = useState("");
@@ -352,22 +309,7 @@ export default function CustomerModal({
             type="button"
             disabled={isCompleted}
             onClick={() => {
-              if (!selectedReservation) return;
-
-              setEditingId(selectedReservation.id);
-              setCustomerId(selectedReservation.customerId);
-              setCustomer(selectedReservation.customer);
-              setPrice(String(selectedReservation.price));
-              setMemo(selectedReservation.memo);
-              const [year, month, day] = selectedReservation.date.split("-").map(Number);
-              setDate(new Date(year, month - 1, day));
-              setStartTime(selectedReservation.startTime);
-              setLane(selectedReservation.lane);
-              const [startHour, startMinute] = selectedReservation.startTime.split(":").map(Number);
-              const [endHour, endMinute] = selectedReservation.endTime.split(":").map(Number);
-              setDuration((endHour * 60 + endMinute) - (startHour * 60 + startMinute));
-
-              setIsModalOpen(true);
+              onEdit(selectedReservation);
               onClose();
             }}
              className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
