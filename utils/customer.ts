@@ -44,7 +44,7 @@ export const getLastVisit = (
   return completedReservations[0]?.visitDate ?? "-";
 };
 
-// 施術内容はメモに入力する運用のため、メモを優先して表示する
+// 施術内容はメモに入力する運用のため、メモを表示する
 export const getTreatmentLabel = (
-  reservation: Pick<Reservation, "memo" | "menu">
-): string => reservation.memo.trim() || reservation.menu;
+  reservation: Pick<Reservation, "memo">
+): string => reservation.memo.trim();

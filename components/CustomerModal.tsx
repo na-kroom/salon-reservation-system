@@ -1,4 +1,5 @@
 import { useState } from "react";
+import MemoToggle from "@/components/MemoToggle";
 import type { Reservation } from "@/types/Reservation";
 import type { Product, ProductCategory } from "@/types/Product";
 import { deleteReservation, saveReservationItems, updateReservation, voidCheckout } from "@/utils/reservationApi";
@@ -343,17 +344,9 @@ export default function CustomerModal({
           </div>
 
           {/* メモ */}
-          {selectedReservation.memo && (
-            <div className="mt-5 border-t border-slate-200 pt-4">
-              <div className="text-xs text-slate-500">
-                メモ
-              </div>
-
-              <div className="mt-1 text-sm text-slate-700">
-                {selectedReservation.memo}
-              </div>
-            </div>
-          )}
+          <div className="mb-4 mt-5 border-t border-slate-200 pt-4">
+            <MemoToggle key={selectedReservation.id} memo={selectedReservation.memo} />
+          </div>
         <div className="mb-4 flex justify-end">
           <button
             type="button"
