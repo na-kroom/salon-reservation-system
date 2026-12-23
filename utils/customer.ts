@@ -47,4 +47,4 @@ export const getLastVisit = (
 // 施術内容はメモに入力する運用のため、メモを優先して表示する
 export const getTreatmentLabel = (
   reservation: Pick<Reservation, "memo" | "menu">
-): string => reservation.memo.trim() || reservation.menu || "施術内容 未入力";
+): string => reservation.memo.trim() || reservation.menu;

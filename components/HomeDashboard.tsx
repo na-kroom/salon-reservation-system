@@ -100,7 +100,7 @@ export default function HomeDashboard({
                       <h4 className="mb-3 text-sm font-semibold text-slate-900">予約詳細</h4>
                       <div className="grid grid-cols-2 gap-3 text-sm">
                         <p><span className="text-slate-500">お客様：</span>{normalizeCustomerName(reservation.customer)}</p>
-                        <p><span className="text-slate-500">メニュー：</span>{getTreatmentLabel(reservation)}</p>
+                        {getTreatmentLabel(reservation) && <p><span className="text-slate-500">メニュー：</span>{getTreatmentLabel(reservation)}</p>}
                         <p><span className="text-slate-500">時間：</span>{reservation.startTime} - {reservation.endTime}</p>
                         <p><span className="text-slate-500">レーン：</span>{reservation.lane}</p>
                         <p><span className="text-slate-500">状態：</span>{reservation.status === "completed" ? "会計済み" : reservation.status === "cancelled" ? "キャンセル" : "予約中"}</p>
